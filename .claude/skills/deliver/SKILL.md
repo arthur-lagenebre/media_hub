@@ -1,19 +1,19 @@
 ---
-name: ship
+name: deliver
 description: >
   Livre le travail en cours : vérifications, branche, commits, push et pull
-  request au format du dépôt. Use only when the user runs /ship or explicitly
+  request au format du dépôt. Use only when the user runs /deliver or explicitly
   asks to commit, push or open a PR.
 disable-model-invocation: true
 ---
 
-# ship
+# deliver
 
-Le dépôt avance par **branches thématiques** (`accueil`, `titre-invisible`, `apercu-compter`…) fusionnées par pull request sur `main` (`Merge pull request #81 from arthur-lagenebre/titre-invisible`). `/ship` vaut accord de l'utilisateur pour pousser et ouvrir **cette** PR, pas les suivantes.
+Le dépôt avance par **branches thématiques** (`accueil`, `titre-invisible`, `apercu-compter`…) fusionnées par pull request sur `main` (`Merge pull request #81 from arthur-lagenebre/titre-invisible`). `/deliver` vaut accord de l'utilisateur pour pousser et ouvrir **cette** PR, pas les suivantes.
 
 ## Étapes
 
-1. **Vérifier** : la CI (`tests.yml`) relance toute la suite du serveur sur chaque PR, en Python 3.14 et 3.15, mais pas l'interface (Chromium). En local, `/ship` ne lance donc que ce que la CI ne lance pas, en parallèle, d'après les fichiers que la PR touche (`git diff --name-only main...HEAD` plus `git status --short`) :
+1. **Vérifier** : la CI (`tests.yml`) relance toute la suite du serveur sur chaque PR, en Python 3.14 et 3.15, mais pas l'interface (Chromium). En local, `/deliver` ne lance donc que ce que la CI ne lance pas, en parallèle, d'après les fichiers que la PR touche (`git diff --name-only main...HEAD` plus `git status --short`) :
 
    | La PR touche… | En local |
    |---|---|
@@ -30,7 +30,7 @@ Le dépôt avance par **branches thématiques** (`accueil`, `titre-invisible`, `
    | corrige un défaut, sans fonction nouvelle | **PATCH** : `0.2.0` → `0.2.1` |
    | ne touche que les tests, la doc, `.claude/` ou `deploy/` | **inchangée** |
 
-   Si le diff retire ou renomme un champ de l'API, `API_VERSION` monte aussi (MINOR au moins) ; s'il change le schéma, `SCHEMA_VERSION` monte avec sa migration dans `MIGRATIONS` : vérifie que c'est fait. On reste en `0.x` : passer en `1.0.0` est une décision de l'utilisateur, jamais un effet de `/ship`. Le choix MINOR ou PATCH est un jugement : écris-le dans la description de la PR (« version 0.2.0 → 0.3.0 : nouvelle route ») pour que l'utilisateur puisse le contester avant de fusionner. Le numéro monte dans le même commit que le changement qui le justifie, pas dans un commit à part.
+   Si le diff retire ou renomme un champ de l'API, `API_VERSION` monte aussi (MINOR au moins) ; s'il change le schéma, `SCHEMA_VERSION` monte avec sa migration dans `MIGRATIONS` : vérifie que c'est fait. On reste en `0.x` : passer en `1.0.0` est une décision de l'utilisateur, jamais un effet de `/deliver`. Le choix MINOR ou PATCH est un jugement : écris-le dans la description de la PR (« version 0.2.0 → 0.3.0 : nouvelle route ») pour que l'utilisateur puisse le contester avant de fusionner. Le numéro monte dans le même commit que le changement qui le justifie, pas dans un commit à part.
 3. **Changelog** : si `__version__` a monté, écris en tête de `hub/CHANGELOG.md` l'entrée de la nouvelle version, **dans le même commit** que le changement de `__version__` (le test `tests.test_changelog` échoue tant que la première version du fichier n'est pas `__version__`). Format réduit, rien d'autre : `## X.Y.Z — AAAA-MM-JJ` (date du jour), puis une à quatre lignes `- texte`. Elles s'adressent aux gens de la maison, qui les lisent dans Réglages › À propos : au tutoiement, sans jargon (ni route, ni nom de fichier, ni « refactorisation »), elles disent ce que l'utilisateur voit ou peut faire de nouveau et ce qui ne se produit plus. Ne les recopie pas des messages de commit, qui sont écrits pour un développeur. Une PR qui touche `hub/` sans effet visible monte en PATCH et son entrée n’a que la ligne `- Corrections internes.` ; une PR qui ne change pas `__version__` (tests, doc, `.claude/`, `deploy/`) n’écrit rien.
 4. **Branche** : si on est sur `main`, crée d'abord une branche courte en kebab-case qui nomme le sujet (`accueil`, `titre-invisible`). Jamais de commit direct sur `main`.
 5. **Commits** : petits, ordonnés, un sujet chacun. Message **en français**, titre `<Sujet> : <ce qui change>` (« Accueil : 24 nouveautés, 8 au plus par bibliothèque »), puis un corps en trois paragraphes, comme les commits existants :
@@ -46,5 +46,5 @@ Le dépôt avance par **branches thématiques** (`accueil`, `titre-invisible`, `
 ## Garde-fous
 
 - Pas de `--force`, pas de `--no-verify`, pas de réécriture d'un historique déjà poussé.
-- Ne lance pas les tests d'interface pendant qu'une autre session les lance (un autre `/ship` ou `/check`) : deux lots de Chromium sur le même poste se ralentissent et font échouer les tests qui comptent sur le temps.
+- Ne lance pas les tests d'interface pendant qu'une autre session les lance (un autre `/deliver` ou `/check`) : deux lots de Chromium sur le même poste se ralentissent et font échouer les tests qui comptent sur le temps.
 - Si une vérification échoue après le push (CI éventuelle), rapporte l'échec et sa cause (`gh run view --log-failed`) au lieu de pousser un correctif à l'aveugle.
