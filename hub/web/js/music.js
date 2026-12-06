@@ -296,16 +296,24 @@
   // --- Corriger un artiste (administrateur, hors télé : saisir à la télécommande se fait mal) ---------------------
   // Nom affiché, genres, résumé, pays, années d'activité, gardés dans la base du hub (POST /api/artist/<lib>/<id>/edit) : ni l'identifiant de l'artiste ni la médiathèque ne changent. Seuls les champs changés partent ;
   // chaque champ déjà corrigé (`edited` de la fiche) porte son « Rétablir », qui envoie aussi ce qui a été saisi ailleurs (comme « Modifier l'album »).
-  // Le serveur ne rend pas à part le pays et les années (ils sont dans `facts`) : leur champ s'ouvre vide, et seul ce qu'on y écrit part.
+  // Le pays et les années d'activité s'ouvrent préremplis de ce que la fiche montre (`info.country`, `info.active` : la correction, sinon MusicBrainz ; les années de MusicBrainz sont en français, traduites comme sur la fiche). Un champ laissé tel quel ne part pas
+  // (la valeur de MusicBrainz ne doit pas se figer en correction). Vidé, il rétablit la valeur d'origine (`null`) s'il était corrigé, et ne part pas s'il ne l'était pas : jamais de chaîne vide envoyée.
   var ARTIST_FIELDS = [['name', H.t('Nom affiché'), 200], ['genres', H.t('Genres (séparés par des virgules)'), 1500], ['summary', H.t('Résumé'), 5000, 'textarea'], ['country', H.t('Pays'), 100], ['active', H.t('Années d’activité'), 60]];
   // Ce que la fiche montre aujourd'hui, dans la forme où la fenêtre le rend (H.form normalise les espaces d'une ligne, et retire ceux des bords d'un texte long).
   function artistStart(d) {
-    var info = d.info || {}, summary = typeof info.summary === 'string' ? info.summary : (info.wiki && info.wiki.extract) || '';
-    return { name: H.tidy(d.name || ''), genres: (d.genres || []).map(H.tidy).join(', '), summary: summary.trim(), country: '', active: '' };
+    var info = d.info || {}, edited = d.edited || [], summary = typeof info.summary === 'string' ? info.summary : (info.wiki && info.wiki.extract) || '';
+    var active = info.active || '';
+    return { name: H.tidy(d.name || ''), genres: (d.genres || []).map(H.tidy).join(', '), summary: summary.trim(), country: H.tidy(info.country || ''),
+      active: H.tidy(edited.indexOf('active') >= 0 ? active : H.tr(active)) };
   }
-  function artistChanges(start, values) {
+  // `edited` : les champs déjà corrigés (`d.edited`). Un pays ou des années vidés rétablissent la valeur d'origine s'ils étaient corrigés, sinon il n'y a rien à envoyer.
+  function artistChanges(start, values, edited) {
     var changed = {};
-    ['name', 'summary', 'country', 'active'].forEach(function (k) { if (values[k] !== start[k]) changed[k] = values[k]; });
+    ['name', 'summary', 'country', 'active'].forEach(function (k) {
+      if (values[k] === start[k]) return;
+      if (values[k] === '' && (k === 'country' || k === 'active')) { if (edited.indexOf(k) >= 0) changed[k] = null; return; }
+      changed[k] = values[k];
+    });
     var genres = H.actions.genreList(values.genres);
     if (genres.join(', ') !== start.genres) changed.genres = genres;
     return changed;
@@ -314,12 +322,12 @@
   function editArtist(lib, id, d, done) {
     var edited = d.edited || [], start = artistStart(d);
     function send(body, message) { return H.api('/api/artist/' + lib + '/' + id + '/edit', body).then(function () { return message; }); }
-    function restore(field) { return function (values) { var body = artistChanges(start, values); body[field] = null; return send(body, H.t('Valeur d’origine rétablie')); }; }
-    H.form({ title: H.t('Modifier l’artiste'), ok: H.t('Enregistrer'),
-      lead: [H.t('La correction ne vaut que dans le hub. Le nom de l’artiste dans les fichiers ne change pas.')],
-      fields: ARTIST_FIELDS.map(function (f) { return { key: f[0], label: f[1], maxlength: f[2], type: f[3], value: start[f[0]], restore: edited.indexOf(f[0]) >= 0 ? restore(f[0]) : null }; }),
+    function restore(field) { return function (values) { var body = artistChanges(start, values, edited); body[field] = null; return send(body, H.t('Valeur d’origine rétablie')); }; }
+    H.form({ title: H.t('Modifier l’artiste'), ok: H.t('Enregistrer'), cls: 'artistedit',
+      lead: [H.t('Correction limitée au hub : les fichiers ne sont pas modifiés.')],
+      fields: ARTIST_FIELDS.map(function (f) { return { key: f[0], label: f[1], maxlength: f[2], type: f[3], rows: f[3] ? 3 : null, value: start[f[0]], restore: edited.indexOf(f[0]) >= 0 ? restore(f[0]) : null }; }),
       submit: function (values) {
-        var changed = artistChanges(start, values);
+        var changed = artistChanges(start, values, edited);
         return Object.keys(changed).length ? send(changed, H.t('Artiste corrigé')) : Promise.resolve(null);
       },
       done: function (message) { if (message) done(message); } });

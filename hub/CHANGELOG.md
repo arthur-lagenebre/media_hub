@@ -1,7 +1,15 @@
-## 0.56.1 — 2026-11-24
+## 0.56.3 — 2026-12-07
 - Sur la page d'un album fait à plusieurs, les noms des artistes se lisent d'un trait : il n'y a plus d'espace en trop avant les virgules, « & » ou « feat. ».
 - Chaque nom mène à la bonne page même quand l'étiquette l'écrit dans un autre ordre, en majuscules ou avec d'autres accents ; un nom qu'on ne retrouve pas dans l'étiquette s'affiche à la suite, après « · ».
 - Sur la télé, en revenant de la page d'un artiste, la sélection retrouve son nom sur la page de l'album.
+
+## 0.56.2 — 2026-12-06
+- Corrections internes.
+
+## 0.56.1 — 2026-12-06
+- Dans « Modifier l'artiste », le pays et les années d'activité affichés sur la page de l'artiste sont maintenant déjà remplis.
+- Enregistrer une autre correction ne fige plus ces deux valeurs : elles restent à jour quand les fiches artistes sont rafraîchies.
+- La fenêtre est plus compacte et ne défile plus sur un grand écran.
 
 ## 0.56.0 — 2026-11-23
 - Un album fait à plusieurs (« Le Castle Vania & LUMBERJVCK ») est maintenant rangé chez chacun de ses artistes : la page de chacun le montre dans une nouvelle partie « Collaborations ».

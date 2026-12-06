@@ -4,12 +4,12 @@ description: >
   Lance les tests des modules touchés par le travail en cours (et tests.test_ui
   si l'interface a bougé), jamais la suite complète. Use when the user runs
   /check or asks to "tester les modules touchés" ; l'interface complète se
-  lance à /ship, le serveur complet par la CI.
+  lance à /deliver, le serveur complet par la CI.
 ---
 
 # check
 
-Le contrôle rapide d'un lot en cours. La suite complète dure environ 30 minutes en série (surtout l'interface) : personne ne la lance plus en local. `/ship` lance l'interface en parallèle (`tests/parallel.py`) et laisse le serveur à la CI. Deux lots de tests d'interface en même temps se ralentissent et font échouer les tests qui comptent sur le temps.
+Le contrôle rapide d'un lot en cours. La suite complète dure environ 30 minutes en série (surtout l'interface) : personne ne la lance plus en local. `/deliver` lance l'interface en parallèle (`tests/parallel.py`) et laisse le serveur à la CI. Deux lots de tests d'interface en même temps se ralentissent et font échouer les tests qui comptent sur le temps.
 
 ## Étapes
 
@@ -31,7 +31,7 @@ Le contrôle rapide d'un lot en cours. La suite complète dure environ 30 minute
 
 3. **Lancer** : `python -m unittest <modules>` (par exemple `python -m unittest tests.test_database tests.test_scan`), depuis la racine du dépôt. N'ajoute les modules d'interface que si `hub/web` a changé, et lance-les alors avec les autres par `python -m tests.parallel <modules>`.
 4. **Rendre compte** avec les chiffres exacts : nombre de tests, échecs, erreurs, **sautés**. Un test sauté (Playwright ou ffmpeg absent, `media_library` introuvable) n'est pas un test réussi : dis-le. Les échecs se rapportent tels quels, sans les « arranger ».
-5. Rappelle en une ligne que le reste se vérifie à `/ship` (l'interface en local, le serveur par la CI).
+5. Rappelle en une ligne que le reste se vérifie à `/deliver` (l'interface en local, le serveur par la CI).
 
 ## Garde-fous
 

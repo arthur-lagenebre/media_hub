@@ -10,7 +10,7 @@ description: >
 
 # merged
 
-L'utilisateur fusionne lui-même ses PR (voir `/ship`). Ce skill fait le rangement qui suit. Il ne fusionne rien, ne pousse rien et ne supprime rien qui ne soit déjà fusionné dans `main`. Il ne pose jamais d'étiquette de version : c'est `/release`.
+L'utilisateur fusionne lui-même ses PR (voir `/deliver`). Ce skill fait le rangement qui suit. Il ne fusionne rien, ne pousse rien et ne supprime rien qui ne soit déjà fusionné dans `main`. Il ne pose jamais d'étiquette de version : c'est `/release`.
 
 ## Étapes
 
@@ -21,7 +21,7 @@ L'utilisateur fusionne lui-même ses PR (voir `/ship`). Ce skill fait le rangeme
 5. **Supprimer la branche locale** avec `git branch -d <branche>`, jamais `-D`. S'il refuse (« not fully merged »), la fusion n'est pas dans `main` comme on le croyait : montre-le et ne force rien.
 6. **Nettoyer le distant** : `git fetch --prune`, puis `git branch -a`. La branche distante doit avoir disparu (GitHub la supprime à la fusion). Si elle est encore là, dis-le sans la supprimer.
 7. **Mettre à jour Notion** avec le connecteur MCP du projet (`.mcp.json`) :
-   - **Les cartes de la PR.** Prends d'abord les liens `Carte Notion :` de la description de la PR (voir `/ship`). Sans lien, cherche dans le backlog les cartes « En cours » dont le titre correspond au sujet de la PR. Si plusieurs cartes peuvent correspondre ou si aucune ne correspond clairement, demande laquelle au lieu de deviner.
+   - **Les cartes de la PR.** Prends d'abord les liens `Carte Notion :` de la description de la PR (voir `/deliver`). Sans lien, cherche dans le backlog les cartes « En cours » dont le titre correspond au sujet de la PR. Si plusieurs cartes peuvent correspondre ou si aucune ne correspond clairement, demande laquelle au lieu de deviner.
    - **Les passer en « Terminé »**, en ajoutant en tête de chacune un encadré qui dit : corrigé ou livré par la PR #n, à quelle date, en quelle version, et ce qui reste ouvert. Une correction **sans preuve** (défaut jamais reproduit) le dit et demande de rouvrir la carte si le problème revient.
    - **Les limites de la PR qui demandent un essai sur place** (NAS, téléphone, tablette, télévision) deviennent des lignes de la page « Essais sur place », statut « À faire », avec la séance qui convient.
    - **Les autres limites** (un travail resté ouvert) ne deviennent pas de nouvelles cartes de backlog sans accord : propose-les, avec une priorité suggérée. Choisir une priorité et découper le travail demandent un jugement.

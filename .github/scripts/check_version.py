@@ -1,7 +1,7 @@
 """Contrôle de version d'une pull request.
 
 Compare `__version__`, `API_VERSION`, `SCHEMA_VERSION` et `MIGRATIONS` de la PR à ceux de la branche de base, selon la règle de
-`.claude/skills/ship/SKILL.md`. Une erreur est une incohérence (le numéro baisse, n'est pas de la forme X.Y.Z) ; le reste est un
+`.claude/skills/deliver/SKILL.md`. Une erreur est une incohérence (le numéro baisse, n'est pas de la forme X.Y.Z) ; le reste est un
 avertissement, parce que choisir MINOR ou PATCH, ou laisser la version telle quelle, est un jugement de l'utilisateur.
 
 Usage : python check_version.py <commit de base>   (à lancer à la racine du dépôt, avec l'historique complet)
@@ -56,11 +56,11 @@ def _version_messages(files, before, after):
         return [f"__version__ baisse : {before['version']} → {after['version']}"], []
     warnings = []
     if new == old and touches_hub(files):
-        warnings.append(f"hub/ change et __version__ reste {after['version']} : MINOR pour une fonction visible, PATCH pour une correction (voir /ship)")
+        warnings.append(f"hub/ change et __version__ reste {after['version']} : MINOR pour une fonction visible, PATCH pour une correction (voir /deliver)")
     if new > old and not touches_hub(files):
         warnings.append(f"__version__ passe à {after['version']} sans que hub/ change : la règle la laisse alors inchangée")
     if new[0] > old[0]:
-        warnings.append(f"__version__ change de version majeure ({after['version']}) : passer en 1.0.0 est ta décision, pas celle de /ship")
+        warnings.append(f"__version__ change de version majeure ({after['version']}) : passer en 1.0.0 est ta décision, pas celle de /deliver")
     return [], warnings
 
 

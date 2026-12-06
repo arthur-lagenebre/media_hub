@@ -1,5 +1,5 @@
 """Hook PreToolUse sur Bash : refuse les commandes git que les garde-fous de
-/ship et /merged interdisent déjà en toutes lettres.
+/deliver et /merged interdisent déjà en toutes lettres.
 
 Refusé : push forcé, push vers main, suppression d'une branche distante,
 --no-verify, `git branch -D`, `git add -A` / `git add .`, commit sur main,

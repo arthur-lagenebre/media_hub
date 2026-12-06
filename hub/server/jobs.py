@@ -157,7 +157,7 @@ class Jobs:
         return [j.public(with_log) for j in list(self.history)]
 
     def busy(self):
-        return any(j.status in ("waiting", "running") for j in self.history)
+        return any(j.status in ("waiting", "running") for j in list(self.history))      # une copie : _submit peut ajouter une tâche depuis un autre fil pendant la lecture
 
     def blocking(self):
         """Une tâche autre que l'analyse des vidéos tourne ou attend. L'analyse peut durer des heures, mais elle cède la place à toute tâche mise en file et reprend d'elle-même après un redémarrage : elle n'empêche ni le scan automatique ni de relancer le serveur."""
