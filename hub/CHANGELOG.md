@@ -1,3 +1,6 @@
+## 0.56.2 — 2026-12-06
+- Corrections internes.
+
 ## 0.56.1 — 2026-12-06
 - Dans « Modifier l'artiste », le pays et les années d'activité affichés sur la page de l'artiste sont maintenant déjà remplis.
 - Enregistrer une autre correction ne fige plus ces deux valeurs : elles restent à jour quand les fiches artistes sont rafraîchies.
