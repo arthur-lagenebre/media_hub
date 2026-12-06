@@ -130,6 +130,36 @@ class TestQueue(JobsCase):
         self.wait(job)
         self.assertFalse(self.jobs.busy())
 
+    def test_reading_the_jobs_survives_a_job_submitted_meanwhile(self):
+        """`busy`, `blocking` et `snapshot` sont lus depuis d'autres fils (statut, tests) pendant que `_submit` ajoute une tâche à l'historique : la lecture
+        se fait sur une copie, sinon `deque mutated during iteration`. L'ajout se fait ici au milieu de la lecture, à la première fois qu'on lit un état."""
+        history = self.jobs.history
+
+        class Intruder(jobs.Job):
+            seen = False
+
+            @property
+            def status(self):
+                if not Intruder.seen:
+                    Intruder.seen = True
+                    history.appendleft(jobs.Job(99, "arrivée entre-temps", None))
+                return "done"
+
+            @status.setter
+            def status(self, value):
+                pass
+
+            def public(self, with_log=False):
+                return {"label": self.label, "status": self.status}
+
+        for read in (self.jobs.busy, self.jobs.blocking, self.jobs.snapshot):
+            with self.subTest(read.__name__):
+                Intruder.seen = False
+                history.clear()
+                history.extend([Intruder(1, "lue", None), jobs.Job(2, "autre", None)])
+                read()
+                self.assertEqual(len(history), 3)
+
     def test_the_snapshot_lists_the_newest_first_without_the_logs_unless_asked(self):
         a = self.jobs._submit("a", lambda log: log("x"))
         b = self.jobs._submit("b", lambda log: None)
