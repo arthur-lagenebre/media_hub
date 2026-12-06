@@ -1,6 +1,6 @@
 name: Version
 
-# La règle de /ship, relue à chaque PR : __version__, API_VERSION et SCHEMA_VERSION suivent ce que la PR change.
+# La règle de /deliver, relue à chaque PR : __version__, API_VERSION et SCHEMA_VERSION suivent ce que la PR change.
 # Une incohérence (le numéro baisse, il n'est pas de la forme X.Y.Z) échoue ; le reste est un avertissement : MINOR ou PATCH est un jugement.
 on:
   pull_request:
