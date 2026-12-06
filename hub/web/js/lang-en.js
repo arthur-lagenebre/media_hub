@@ -304,7 +304,7 @@
     'Pochette d’origine rétablie': 'Original cover restored',
     // Corriger un artiste dans le hub (music.js : editArtist, pickMusicBrainz)
     'Modifier l’artiste': 'Edit artist',
-    'La correction ne vaut que dans le hub. Le nom de l’artiste dans les fichiers ne change pas.': 'This correction only applies in the hub. The artist’s name in the files doesn’t change.',
+    'Correction limitée au hub : les fichiers ne sont pas modifiés.': 'Hub-only correction: the files aren’t changed.',
     'Nom affiché': 'Displayed name',
     'Résumé': 'Summary',
     'Pays': 'Country',

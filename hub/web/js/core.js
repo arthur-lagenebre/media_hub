@@ -425,6 +425,7 @@
   // done(résultat) une fois la fenêtre fermée, cancel() une fois fermée sans avoir agi}. Une erreur du serveur reste affichée dans la fenêtre, qui reste ouverte. Entrée passe au champ suivant, puis valide.
   // `restore: function (valeurs)` sur un champ ajoute sous lui, à droite, un petit bouton « Rétablir » (même chemin que `submit`, et `valeurs` est ce qui est saisi : la valeur rendue part dans le même envoi que ce que l'appelant y ajoute, ce qu'on a tapé ailleurs n'est pas perdu) ; un élément de `extra` peut être une fonction qui reçoit `restoreButton(clé, action)` et rend le nœud (un réglage en puces qui se rétablit aussi).
   // `value` préremplit le premier champ, qui s'ouvre alors sélectionné (comme H.prompt). Un `textarea` (un texte long) garde ses retours à la ligne, qui s'écrivent avec Maj+Entrée : Entrée seule passe au champ suivant ou valide, comme ailleurs.
+  // `rows` (un `textarea`, 5 par défaut) : sa hauteur en lignes ; le `min-height` commun des `textarea` de fenêtre (style.css) l'emporte sur lui : une fenêtre qui veut moins de 5 lignes pose un `cls` et abaisse ce minimum pour lui.
   // Un texte d'une ligne comme la fenêtre le rend : espaces de toute sorte (insécables compris) ramenés à un seul, rien aux bords. Qui compare à ce qu'une fenêtre a rendu normalise de même.
   H.tidy = function (text) { return text.replace(/\s+/g, ' ').trim(); };
   H.form = function (o) {
@@ -446,7 +447,7 @@
     function restoreButton(key, act) { return H.button(H.t('Rétablir'), null, { class: 'restore', type: 'button', 'data-key': 'restore-' + key, onclick: function () { send(act); } }); }
     fields.forEach(function (f, i) {
       var long = f.type === 'textarea';
-      var input = h(long ? 'textarea' : 'input', { class: 'f field big', type: long ? null : f.type === 'password' ? 'password' : 'text', rows: long ? '5' : null, maxlength: String(f.maxlength || (f.type === 'password' ? 200 : 40)), autocomplete: f.auto || 'off',
+      var input = h(long ? 'textarea' : 'input', { class: 'f field big', type: long ? null : f.type === 'password' ? 'password' : 'text', rows: long ? String(f.rows || 5) : null, maxlength: String(f.maxlength || (f.type === 'password' ? 200 : 40)), autocomplete: f.auto || 'off',
         'data-autofocus': i === 0 ? '1' : null,
         onkeydown: function (e) {
           if (e.key !== 'Enter' || (long && e.shiftKey)) return;

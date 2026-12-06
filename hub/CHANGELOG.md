@@ -1,3 +1,8 @@
+## 0.56.1 — 2026-12-06
+- Dans « Modifier l'artiste », le pays et les années d'activité affichés sur la page de l'artiste sont maintenant déjà remplis.
+- Enregistrer une autre correction ne fige plus ces deux valeurs : elles restent à jour quand les fiches artistes sont rafraîchies.
+- La fenêtre est plus compacte et ne défile plus sur un grand écran.
+
 ## 0.56.0 — 2026-11-23
 - Un album fait à plusieurs (« Le Castle Vania & LUMBERJVCK ») est maintenant rangé chez chacun de ses artistes : la page de chacun le montre dans une nouvelle partie « Collaborations ».
 - Sur la page de l'album, chaque nom d'artiste est cliquable et mène à sa propre page, même pour un artiste qui n'a pas d'album à lui.
