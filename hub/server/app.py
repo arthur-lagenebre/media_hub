@@ -2025,10 +2025,19 @@ def album_extras(h, out, tagged, shown):
         track["artist"] = artistedit.credit(track["artist"], tagged["grp"], shown["grp"])
 
 
+def sheet_country(info, lang, fixes):
+    """Le pays de l'artiste : celui que l'administrateur a corrigé (`fixes`, voir artistedit), sinon celui de MusicBrainz (traduit en français pour `lang` = 'fr', sinon tel qu'il le donne) ; '' s'il n'y en a pas."""
+    return fixes.get("country") or (countries.french(info.get("area")) if lang == "fr" else info.get("area")) or ""
+
+
+def sheet_active(info, fixes):
+    """Les années d'activité (« 1993 – 2021 », « depuis 2011 »...) : celles que l'administrateur a corrigées, sinon celles de MusicBrainz ; '' s'il n'y en a pas."""
+    return fixes.get("active") or artistinfo.lifespan(info) or ""
+
+
 def sheet_facts(info, lang, fixes):
-    """« Groupe · France · 1993 – 2021 » : le type, le pays (traduit en français pour `lang` = 'fr', sinon tel que MusicBrainz le donne) et les années d'activité, ces deux derniers corrigés par l'administrateur s'il l'a fait (`fixes`, voir artistedit)."""
-    area = fixes.get("country") or (countries.french(info.get("area")) if lang == "fr" else info.get("area"))
-    parts = (artistinfo.TYPES.get(info.get("type"), ""), area, fixes.get("active") or artistinfo.lifespan(info))
+    """« Groupe · France · 1993 – 2021 » : le type, le pays (voir sheet_country) et les années d'activité (voir sheet_active)."""
+    parts = (artistinfo.TYPES.get(info.get("type"), ""), sheet_country(info, lang, fixes), sheet_active(info, fixes))
     return " · ".join(p for p in parts if p)
 
 
@@ -2038,7 +2047,7 @@ def artist_sheet(info, mbid="", lang="fr", edits=None, fixes=None):
     `edits` (voir artist_link_edits) : les liens que l'administrateur a ajoutés (avant Wikipédia et MusicBrainz) et retirés (de la liste finale, quels qu'ils soient)."""
     fixes = fixes or {}
     members = [{"name": mem["name"], "roles": mem.get("roles", []), "period": artistinfo.period(mem), "former": bool(mem.get("ended"))} for mem in info.get("members") or []]
-    out = {"facts": sheet_facts(info, lang, fixes), "disambiguation": info.get("disambiguation", ""), "wiki": info.get("wiki"), "members": members, "links": sheet_links(info, mbid, edits or {})}
+    out = {"facts": sheet_facts(info, lang, fixes), "country": sheet_country(info, lang, fixes), "active": sheet_active(info, fixes), "disambiguation": info.get("disambiguation", ""), "wiki": info.get("wiki"), "members": members, "links": sheet_links(info, mbid, edits or {})}
     if "summary" in fixes:
         out.update(summary=fixes["summary"], wiki=None)
     return out

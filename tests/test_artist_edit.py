@@ -158,6 +158,27 @@ class TestTheSheetFields(EditCase):
         self.edit({"country": "RFA"})
         self.assertEqual(self.artist(english)["info"]["facts"], "Groupe · RFA · 1993 – 2021")
 
+    def test_country_and_years_come_back_on_their_own_for_the_edit_form(self):
+        info = self.artist()["info"]
+        self.assertEqual((info["country"], info["active"], info["facts"]), ("France", "1993 – 2021", "Groupe · France · 1993 – 2021"))
+        self.edit({"country": "Mars"})
+        info = self.artist()["info"]
+        self.assertEqual((info["country"], info["active"], info["facts"]), ("Mars", "1993 – 2021", "Groupe · Mars · 1993 – 2021"))
+        self.edit({"active": "depuis toujours"})
+        info = self.artist()["info"]
+        self.assertEqual((info["country"], info["active"], info["facts"]), ("Mars", "depuis toujours", "Groupe · Mars · depuis toujours"))
+        self.db.kv_delete(f"artist:{MB1}")              # la fiche des seules corrections les rend aussi
+        info = self.artist()["info"]
+        self.assertEqual((info["country"], info["active"]), ("Mars", "depuis toujours"))
+        self.edit({"country": None, "active": None})
+        self.assertNotIn("info", self.artist())
+
+    def test_country_and_years_are_empty_strings_when_nobody_says_anything(self):
+        self.db.kv_delete(f"artist:{MB1}")
+        self.edit({"summary": "Deux robots."})
+        info = self.artist()["info"]
+        self.assertEqual((info["country"], info["active"], info["facts"]), ("", "", ""))
+
     def test_an_artist_without_a_sheet_gets_one_from_its_corrections(self):
         self.db.kv_delete(f"artist:{MB1}")
         self.assertNotIn("info", self.artist())
