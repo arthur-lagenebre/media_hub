@@ -21,6 +21,8 @@ permissions:
 env:
   DRYER_REF: 66ff6d21a42c04afcad89c78a80066176d1294b0
   DRY_MIN: "0.8"
+  TREE_SITTER: "0.27.0"
+  TREE_SITTER_PACK: "1.29.0"
 
 jobs:
   dryer:
@@ -38,6 +40,14 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
+      # Le lanceur de dryer crée son environnement au premier appel, sans borne de version : on le crée avant lui, avec
+      # tree-sitter et tree-sitter-language-pack épinglés, et il le reprend tel quel. tree-sitter-language-pack 2.0 a retiré
+      # `download`, que dryer importe. Monter ces versions avec DRYER_REF, après avoir vérifié que dryer tourne avec elles.
+      - name: Environnement de dryer
+        shell: bash
+        run: |
+          python3 -m venv dryer/.venv
+          dryer/.venv/bin/pip install --quiet "tree-sitter==$TREE_SITTER" "tree-sitter-language-pack==$TREE_SITTER_PACK" -e dryer
       # dryer sort toujours 0 après un rapport : c'est la présence d'un « DUPLICATE » qui fait échouer.
       - name: Duplication
         working-directory: media_hub
