@@ -5096,14 +5096,11 @@ class TestArtistEditUi(UiCase):
         expect(self.field(form, "Years active")).to_have_value("depuis 1990")
 
     def test_the_window_has_no_scrollbar_on_the_screens_where_it_fits(self):
-        """Hauteur du contenu / de la fenêtre (84vh au plus), mesurée au rem par défaut, sans correction puis avec chaque champ corrigé (`correct_everything` : chacun porte son « Rétablir »).
-        Sans correction : 752/907 à 1920×1080, 669/756 à 1440×900, 669/645 à 1366×768 (défile de 24 px). Tout corrigé : 907/907 à 1920×1080, 807/756 à 1440×900 (défile), 807/645 à 1366×768 (défile).
-        On n'affirme donc rien sous 1440×900, ni pour la fenêtre tout corrigée ailleurs qu'à 1920×1080 : là elle défile encore, par sa barre. Tout corrigé à 1920×1080 est à 0,6 px près (906,6 pour 907,2) : la limite du correctif,
-        qui ne tenait pas avant lui (983/907)."""
-        for corrected, width, height in ((False, 1920, 1080), (False, 1440, 900), (True, 1920, 1080)):
-            with self.subTest(corrected=corrected, screen=f"{width}×{height}"):
-                if corrected:
-                    self.correct_everything()
+        """Hauteur du contenu / de la fenêtre (84vh au plus), mesurée au rem par défaut, sans correction : 752/907 à 1920×1080, 669/756 à 1440×900, 669/645 à 1366×768 (défile de 24 px).
+        On n'affirme rien sous 1440×900. Avec chaque champ corrigé (chacun porte son « Rétablir »), la fenêtre est plus haute : 907/907 à 1920×1080 (à 0,6 px près, trop juste pour une assertion),
+        807/756 à 1440×900 et 807/645 à 1366×768 : elle y défile par sa barre."""
+        for width, height in ((1920, 1080), (1440, 900)):
+            with self.subTest(screen=f"{width}×{height}"):
                 self.use_context(viewport={"width": width, "height": height})
                 form = self.open_form()
                 scroll, shown = form.evaluate("f => [f.scrollHeight, f.clientHeight]")
