@@ -4907,7 +4907,7 @@ class TestArtistEditUi(UiCase):
 
     def open_sheet(self):
         self.open(f"#/artist/musique/{self.artist}")
-        self.view(".actions .btn", has_text="Tout lire").wait_for()
+        self.view(".actions .btn.primary").wait_for()                                             # « Tout lire », quelle que soit la langue
 
     def open_form(self):
         self.open_sheet()
@@ -4918,9 +4918,23 @@ class TestArtistEditUi(UiCase):
         return form.locator(".flab", has_text=label).locator("input, textarea")
 
     def save(self, form):
-        with self.page.expect_response(lambda r: r.url.endswith("/edit")):
-            form.locator(".btn", has_text="Enregistrer").click()
+        """Enregistre et rend ce que la fenêtre a envoyé (le corps de chaque POST …/edit) : `[]` si elle s'est fermée sans rien envoyer."""
+        sent = []
+        self.page.on("request", lambda r: sent.append(r.post_data_json) if r.method == "POST" and r.url.endswith("/edit") else None)
+        form.locator(".btns .btn.primary").click()
         expect(self.page.locator(".menu.form")).to_have_count(0)
+        return sent
+
+    def say_where_and_since(self, area="Germany", begin="2011"):
+        """MusicBrainz dit de l'artiste (un groupe) son pays, en anglais comme il le donne, et son début d'activité : la fiche rend « Allemagne » et « depuis 2011 »."""
+        db = self.run_.hub.db
+        kept = db.kv_get(f"artist:{ARTIST_MBID}")
+        kept["info"].update(area=area, begin=begin)
+        db.kv_set(f"artist:{ARTIST_MBID}", kept)                    # `give_artist_a_sheet` efface la fiche à la fin du test
+
+    def correct_everything(self):
+        """Chaque champ de la fenêtre est corrigé : chacun porte son « Rétablir » (la fenêtre la plus haute)."""
+        self.api(f"/api/artist/musique/{self.artist}/edit", {"name": "Les Robots", "genres": ["Electronic"], "summary": "Deux robots.", "country": "Mars", "active": "depuis toujours"})
 
     def admin_buttons(self):
         return self.view(".actions [data-key=artist-edit], .actions [data-key=artist-mb]")
@@ -5016,6 +5030,123 @@ class TestArtistEditUi(UiCase):
         self.page.add_init_script("localStorage.setItem('hub.device', JSON.stringify('tv'))")
         self.open_sheet()
         self.assertEqual(self.admin_buttons().count(), 0)
+
+    def test_the_country_and_years_of_musicbrainz_fill_the_form_and_are_not_frozen_by_a_new_name(self):
+        self.say_where_and_since()
+        form = self.open_form()
+        expect(self.field(form, "Pays")).to_have_value("Allemagne")                              # le pays en français, comme la fiche
+        expect(self.field(form, "Années")).to_have_value("depuis 2011")
+        expect(form.locator("[data-key=restore-country], [data-key=restore-active]")).to_have_count(0)        # rien n'est corrigé : rien à rétablir
+        self.field(form, "Nom affiché").fill("Les Robots")
+        self.assertEqual(self.save(form), [{"name": "Les Robots"}])                              # ni `country` ni `active` : la valeur de MusicBrainz ne se fige pas
+        self.assertEqual(self.sheet()["edited"], ["name"])
+        self.open_sheet()
+        expect(self.view(".info p.meta").first).to_contain_text("Allemagne")
+        expect(self.view(".info p.meta").first).to_contain_text("depuis 2011")
+
+    def test_a_corrected_country_and_years_fill_the_form_as_written_and_emptying_the_country_gives_back_the_one_of_musicbrainz(self):
+        self.say_where_and_since()
+        self.api(f"/api/artist/musique/{self.artist}/edit", {"country": "Mars", "active": "depuis 1990"})
+        form = self.open_form()
+        expect(self.field(form, "Pays")).to_have_value("Mars")
+        expect(self.field(form, "Années")).to_have_value("depuis 1990")                            # la correction telle quelle, sans passer par la traduction
+        expect(form.locator("[data-key=restore-country], [data-key=restore-active]")).to_have_count(2)
+        self.field(form, "Pays").fill("")
+        self.assertEqual(self.save(form), [{"country": None}])                                    # jamais une chaîne vide
+        self.assertEqual(self.sheet()["edited"], ["active"])
+        self.assertEqual(self.sheet()["info"]["country"], "Allemagne")
+        self.open_sheet()
+        expect(self.view(".info p.meta").first).to_contain_text("Allemagne")
+        expect(self.view(".info p.meta").first).to_contain_text("depuis 1990")
+
+    def test_emptying_a_field_that_was_not_corrected_sends_nothing(self):
+        self.say_where_and_since()
+        form = self.open_form()
+        self.field(form, "Pays").fill("")
+        self.field(form, "Années").fill("")
+        self.assertEqual(self.save(form), [])                                                     # aucune correction `""`, la fenêtre se ferme
+        self.assertEqual(self.sheet()["edited"], [])
+        form = self.open_form()
+        self.field(form, "Pays").fill("")
+        self.field(form, "Nom affiché").fill("Les Robots")
+        self.assertEqual(self.save(form), [{"name": "Les Robots"}])                              # le champ vidé n'accompagne pas ce qui a changé
+        self.assertEqual(self.sheet()["info"]["country"], "Allemagne")
+
+    def test_without_any_sheet_the_country_and_years_are_empty_and_filling_them_is_a_correction(self):
+        self.run_.hub.db.kv_delete(f"artist:{ARTIST_MBID}")
+        form = self.open_form()
+        expect(self.field(form, "Pays")).to_have_value("")
+        expect(self.field(form, "Années")).to_have_value("")
+        self.field(form, "Pays").fill("France")
+        self.field(form, "Années").fill("1993 – 2021")
+        self.assertEqual(self.save(form), [{"country": "France", "active": "1993 – 2021"}])
+
+    def test_the_years_of_musicbrainz_are_translated_in_the_form_a_corrected_text_is_not(self):
+        self.context.add_cookies([{"name": "hub_lang", "value": "en", "url": self.base}])
+        self.page.add_init_script("localStorage.setItem('hub.lang', JSON.stringify('en'))")
+        self.say_where_and_since()
+        form = self.open_form()
+        expect(self.field(form, "Country")).to_have_value("Germany")
+        expect(self.field(form, "Years active")).to_have_value("since 2011")
+        self.field(form, "Displayed name").fill("Les Robots")
+        self.assertEqual(self.save(form), [{"name": "Les Robots"}])                              # « since 2011 » n'est pas une correction : le texte français reste celui de la fiche
+        self.api(f"/api/artist/musique/{self.artist}/edit", {"active": "depuis 1990"})
+        self.page.reload()                                                                        # la fiche vue plus haut est gardée : une correction faite par l'API ne la rafraîchit pas
+        form = self.open_form()
+        expect(self.field(form, "Years active")).to_have_value("depuis 1990")
+
+    def test_the_window_has_no_scrollbar_on_the_screens_where_it_fits(self):
+        """Hauteur du contenu / de la fenêtre (84vh au plus), mesurée au rem par défaut, sans correction puis avec chaque champ corrigé (`correct_everything` : chacun porte son « Rétablir »).
+        Sans correction : 752/907 à 1920×1080, 669/756 à 1440×900, 669/645 à 1366×768 (défile de 24 px). Tout corrigé : 907/907 à 1920×1080, 807/756 à 1440×900 (défile), 807/645 à 1366×768 (défile).
+        On n'affirme donc rien sous 1440×900, ni pour la fenêtre tout corrigée ailleurs qu'à 1920×1080 : là elle défile encore, par sa barre. Tout corrigé à 1920×1080 est à 0,6 px près (906,6 pour 907,2) : la limite du correctif,
+        qui ne tenait pas avant lui (983/907)."""
+        for corrected, width, height in ((False, 1920, 1080), (False, 1440, 900), (True, 1920, 1080)):
+            with self.subTest(corrected=corrected, screen=f"{width}×{height}"):
+                if corrected:
+                    self.correct_everything()
+                self.use_context(viewport={"width": width, "height": height})
+                form = self.open_form()
+                scroll, shown = form.evaluate("f => [f.scrollHeight, f.clientHeight]")
+                self.assertLessEqual(scroll, shown)
+
+    def test_on_a_phone_the_window_scrolls_and_every_field_stays_reachable(self):
+        self.correct_everything()                                                                 # la fenêtre la plus haute
+        context = self.browser.new_context(viewport={"width": 360, "height": 640}, has_touch=True)
+        self.addCleanup(context.close)
+        context.add_init_script("localStorage.setItem('hub.device', JSON.stringify('phone'))")
+        self.page = context.new_page()
+        self.page.on("pageerror", lambda e: self.errors.append(str(e)))
+        watch_requests(self, self.page)
+        form = self.open_form()
+        self.assertEqual(self.page.evaluate("document.documentElement.getAttribute('data-device')"), "phone")
+        self.assertEqual(form.evaluate("f => getComputedStyle(f).overflowY"), "auto")
+        scroll, shown = form.evaluate("f => [f.scrollHeight, f.clientHeight]")
+        self.assertGreater(scroll, shown)                                                         # elle ne tient pas : elle défile
+        self.assertLessEqual(form.evaluate("f => f.scrollWidth - f.clientWidth"), 0)             # et pas de côté
+        reach = """el => {      // amené dans la fenêtre par son défilement, entier à l'écran, et c'est bien lui qu'un doigt toucherait
+            el.scrollIntoView({ block: 'nearest' });
+            var r = el.getBoundingClientRect(), top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+            return r.top >= 0 && r.bottom <= window.innerHeight && (el === top || el.contains(top));
+        }"""
+        for key, label in (("name", "Nom affiché"), ("genres", "Genres"), ("summary", "Résumé"), ("country", "Pays"), ("active", "Années")):
+            with self.subTest(field=key):
+                self.assertTrue(self.field(form, label).evaluate(reach))
+                self.assertTrue(form.locator(f"[data-key=restore-{key}]").evaluate(reach))
+        self.assertTrue(form.locator(".btns .btn.primary").evaluate(reach))
+
+    def test_the_summary_of_this_window_has_three_lines_and_another_long_text_keeps_five(self):
+        form = self.open_form()
+        summary = self.field(form, "Résumé")
+        self.assertEqual(summary.get_attribute("rows"), "3")
+        small = summary.evaluate("t => t.clientHeight")
+        form.locator(".btn", has_text="Annuler").click()
+        expect(self.page.locator(".menu.form")).to_have_count(0)
+        self.open("#/suggestions")
+        self.view("[data-key=sg-new]").click()
+        big = self.shown_form().locator("textarea")
+        self.assertEqual(big.get_attribute("rows"), "5")
+        self.assertGreater(big.evaluate("t => t.clientHeight"), small)                           # le minimum commun des textarea (7 rem) ne vaut que pour elle
+        self.assertGreaterEqual(big.evaluate("t => t.clientHeight / parseFloat(getComputedStyle(document.documentElement).fontSize)"), 7)
 
 
 class TestBooksQuickAccess(UiCase):
