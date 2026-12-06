@@ -1,4 +1,4 @@
-"""Les hooks de `.claude/hooks/` : la confirmation de nuit pour les agents, et le garde-fou git qui applique en dur les règles de /ship et /merged."""
+"""Les hooks de `.claude/hooks/` : la confirmation de nuit pour les agents, et le garde-fou git qui applique en dur les règles de /deliver et /merged."""
 import datetime
 import importlib.util
 import unittest
