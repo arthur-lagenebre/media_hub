@@ -4928,7 +4928,7 @@ class TestArtistEditUi(UiCase):
     def test_the_name_is_corrected_and_the_sheet_the_album_cards_the_artists_view_and_its_search_show_it(self):
         self.addCleanup(lambda: self.api("/api/me/settings", {"music_view": "albums"}))
         form = self.open_form()
-        expect(form).to_contain_text("La correction ne vaut que dans le hub. Le nom de l’artiste dans les fichiers ne change pas.")
+        expect(form).to_contain_text("Correction limitée au hub : les fichiers ne sont pas modifiés.")
         expect(self.field(form, "Nom affiché")).to_have_value("Daft Punk")
         expect(self.field(form, "Genres")).to_have_value("Electronic")
         self.field(form, "Nom affiché").fill("Les Robots")

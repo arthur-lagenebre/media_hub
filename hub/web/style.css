@@ -642,6 +642,7 @@ html[data-device="phone"] .rqlink, html[data-device="tablet"] .rqlink { text-dec
 .sgrow .what .sgctx { display: flex; flex-direction: column; gap: 0.15rem; margin-top: 0.4rem; padding-left: 0.7rem; border-left: 2px solid var(--line, currentColor); max-width: var(--prose); overflow-wrap: anywhere; }
 .panel.suggestions > .chips { margin-bottom: 0.5rem; }
 .menu.form textarea.field { resize: vertical; min-height: 7rem; line-height: 1.4; }
+.menu.form.artistedit textarea.field { min-height: 0; }      /* « Modifier l'artiste » : cinq champs et une mention, la fenêtre doit tenir à l'écran : le résumé garde les 3 lignes de `rows`, sans le minimum commun ; le défilement de la fenêtre reste là pour un petit écran */
 .menu.sganswer .lead { white-space: pre-line; overflow-wrap: anywhere; max-height: 12rem; overflow-y: auto; }
 /* Demander un film, une série ou un artiste (#/request) : le champ et le choix de la sorte, puis les résultats de TMDB ou de MusicBrainz, en lignes de texte (pas d'affiche) */
 .reqsearch { padding-bottom: 3rem; }
