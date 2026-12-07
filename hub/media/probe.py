@@ -46,7 +46,8 @@ def run_ffprobe(ffprobe, path):
     except (OSError, subprocess.SubprocessError) as e:
         raise ProbeError(f"ffprobe a échoué : {e}")
     if done.returncode != 0:
-        raise ProbeError(done.stderr.decode("utf-8", "replace").strip()[:300] or "ffprobe a échoué")
+        said = done.stderr.decode("utf-8", "replace").strip()[:300]          # ffprobe écrit en anglais : le message dit d'abord, en français, ce qui a échoué
+        raise ProbeError(f"ffprobe a échoué : {said}" if said else "ffprobe a échoué")
     return summarize(json.loads(done.stdout or b"{}"))
 
 

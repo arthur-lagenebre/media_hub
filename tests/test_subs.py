@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -140,16 +141,21 @@ class TestFfmpegVtt(unittest.TestCase):
         self.assertEqual(run.call_args.args[0], ["ffmpeg", "-v", "error", "-nostdin", "-i", "film.mkv", "-map", "0:s:0", "-f", "webvtt", "pipe:1"])
         self.assertEqual(run.call_args.kwargs["timeout"], 5)
 
-    def test_a_failure_says_what_ffmpeg_said(self):
-        with self.assertRaisesRegex(RuntimeError, "^oups é$"):
-            self.run_with(returncode=1, stderr=" oups é\n".encode("utf-8"))
+    def test_a_failure_says_in_french_what_failed_then_what_ffmpeg_said(self):
+        with self.assertRaisesRegex(RuntimeError, "^conversion impossible : Invalid data found é$"):
+            self.run_with(returncode=1, stderr=" Invalid data found é\n".encode("utf-8"))
         with self.assertRaisesRegex(RuntimeError, "^conversion impossible$"):
             self.run_with(returncode=1, stderr=b"")
         with self.assertRaisesRegex(RuntimeError, "^conversion impossible$"):
             self.run_with(returncode=0, stdout=b"")                    # un succès qui ne produit rien est un échec
         with self.assertRaises(RuntimeError) as caught:
             self.run_with(returncode=1, stderr=b"x" * 500)
-        self.assertEqual(len(str(caught.exception)), 200)
+        self.assertEqual(str(caught.exception), "conversion impossible : " + "x" * 200)
+
+    def test_an_ffmpeg_that_cannot_run_is_a_failure_in_french_too(self):
+        for failure in (PermissionError(13, "Permission denied"), subprocess.TimeoutExpired("ffmpeg", 120)):
+            with mock.patch.object(subs.subprocess, "run", side_effect=failure), self.assertRaisesRegex(RuntimeError, "^conversion impossible : "):
+                subs.ffmpeg_vtt("ffmpeg", "film.mkv")
 
 
 class TestFfmpegSup(unittest.TestCase):
@@ -175,13 +181,18 @@ class TestFfmpegSup(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "ffmpeg est introuvable"):
             subs.ffmpeg_sup("", "film.mkv", 0)
 
-    def test_a_failure_says_what_ffmpeg_said(self):
-        with self.assertRaisesRegex(RuntimeError, "^oups$"):
-            self.run_with(returncode=1, stderr=b" oups\n")
+    def test_a_failure_says_in_french_what_failed_then_what_ffmpeg_said(self):
+        with self.assertRaisesRegex(RuntimeError, "^extraction impossible : Stream map matches no streams$"):
+            self.run_with(returncode=1, stderr=b" Stream map matches no streams\n")
         with self.assertRaisesRegex(RuntimeError, "^extraction impossible$"):
             self.run_with(returncode=1, stderr=b"")
         with self.assertRaisesRegex(RuntimeError, "^extraction impossible$"):
             self.run_with(returncode=0, stdout=b"")
+
+    def test_an_ffmpeg_that_cannot_run_is_a_failure_in_french_too(self):
+        for failure in (FileNotFoundError(2, "No such file or directory"), subprocess.TimeoutExpired("ffmpeg", 900)):
+            with mock.patch.object(subs.subprocess, "run", side_effect=failure), self.assertRaisesRegex(RuntimeError, "^extraction impossible : "):
+                subs.ffmpeg_sup("ffmpeg", "film.mkv", 0)
 
 
 if __name__ == "__main__":

@@ -240,14 +240,14 @@ class TestRunFfprobe(unittest.TestCase):
         with self.assertRaisesRegex(prober.ProbeError, "ffprobe est introuvable"):
             self.run_with(ffprobe="")
 
-    def test_a_failure_says_what_ffprobe_said(self):
-        with self.assertRaisesRegex(prober.ProbeError, "^fichier cassé é$"):
-            self.run_with(returncode=1, stderr=" fichier cassé é\n".encode("utf-8"))
+    def test_a_failure_says_in_french_what_failed_then_what_ffprobe_said(self):
+        with self.assertRaisesRegex(prober.ProbeError, "^ffprobe a échoué : Invalid data found when processing input$"):
+            self.run_with(returncode=1, stderr=b" Invalid data found when processing input\n")
         with self.assertRaisesRegex(prober.ProbeError, "^ffprobe a échoué$"):
             self.run_with(returncode=1)
         with self.assertRaises(prober.ProbeError) as caught:
             self.run_with(returncode=2, stderr=b"x" * 500)
-        self.assertEqual(len(str(caught.exception)), 300)
+        self.assertEqual(str(caught.exception), "ffprobe a échoué : " + "x" * 300)
 
     def test_a_program_that_cannot_run_is_an_error_too(self):
         for failure in (OSError("pas de programme"), subprocess.TimeoutExpired("ffprobe", 60)):

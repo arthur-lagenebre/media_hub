@@ -3035,8 +3035,10 @@ def api_subs(h, m, q):
     if not target.is_file():
         try:
             text = subtitles.ffmpeg_vtt(hub.cfg.ffmpeg, path, index) if kind == "e" else subtitles.side_vtt(hub.cfg.ffmpeg, side)
-        except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+        except RuntimeError as e:                     # ffmpeg : le message dit déjà, en français, ce qui a échoué
             raise HttpError(500, str(e))
+        except OSError as e:                          # le fichier voisin .srt ou .vtt ne se lit pas : le système le dit en anglais
+            raise HttpError(500, f"sous-titres illisibles : {e}")
         write_atomic(target, text.encode("utf-8"))
     tag = f'"{stamp}"'
     if h.headers.get("If-None-Match") == tag:
@@ -3055,7 +3057,7 @@ def send_sup(h, hub, entry, path, kind, index, cache):
     if not target.is_file():
         try:
             data = subtitles.ffmpeg_sup(hub.cfg.ffmpeg, path, index)
-        except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+        except RuntimeError as e:                     # ffmpeg qui ne tourne pas ou échoue : voir subtitles.run_ffmpeg
             raise HttpError(500, str(e))
         write_atomic(target, data)
     tag = f'"{stamp}"'
