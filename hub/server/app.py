@@ -425,7 +425,8 @@ class Handler(BaseHTTPRequestHandler):
             remaining = length
             while remaining:               # `length` est au moins 1 et chaque morceau en retire au plus `remaining` : jamais négatif
                 chunk = handle.read(min(CHUNK, remaining))
-                if not chunk:
+                if not chunk:              # le fichier a raccourci depuis l'en-tête : Content-Length est faux, la connexion ne peut plus servir
+                    self.close_connection = True
                     break
                 self.wfile.write(chunk)
                 remaining -= len(chunk)
