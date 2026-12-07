@@ -21,6 +21,7 @@ from libraries.common.text import fold, initial  # noqa: E402
 from hub import urls  # noqa: E402
 from hub.db import Database, make_id  # noqa: E402
 from hub.server import app  # noqa: E402
+from hub.server import playback  # noqa: E402
 from hub.server.app import HttpError  # noqa: E402
 
 
@@ -612,39 +613,39 @@ class TestResumeTarget(unittest.TestCase):
 
 class TestPlaying(DbCase):
     def test_the_settings_of_the_player(self):
-        self.assertEqual(app.play_settings({}), ({}, None, 0, 0))
-        self.assertEqual(app.play_settings({"caps": {"channels": 6}, "audio": "2", "max_kbps": "3000", "max_height": 720}), ({"channels": 6}, 2, 3000, 720))
-        self.assertEqual(app.play_settings({"caps": None, "audio": 0, "max_kbps": None, "max_height": None}), ({}, 0, 0, 0))
+        self.assertEqual(playback.play_settings({}), ({}, None, 0, 0))
+        self.assertEqual(playback.play_settings({"caps": {"channels": 6}, "audio": "2", "max_kbps": "3000", "max_height": 720}), ({"channels": 6}, 2, 3000, 720))
+        self.assertEqual(playback.play_settings({"caps": None, "audio": 0, "max_kbps": None, "max_height": None}), ({}, 0, 0, 0))
 
     def test_a_setting_that_is_not_a_number_is_refused(self):
         for body in ({"audio": "x"}, {"max_kbps": "x"}, {"max_height": [1]}, {"audio": {}}):
             with self.assertRaises(HttpError) as caught:
-                app.play_settings(body)
+                playback.play_settings(body)
             self.assertEqual((caught.exception.status, caught.exception.message), (400, "réglages invalides"), body)
 
     def test_a_file_that_plays_as_it_is_is_served_as_it_is(self):
-        self.assertEqual(app.play_url({"id": "e1"}, {"mode": "direct"}, {}, 0, 0), "/media/e1/file")
+        self.assertEqual(playback.play_url({"id": "e1"}, {"mode": "direct"}, {}, 0, 0), "/media/e1/file")
 
     def test_a_converted_file_is_asked_with_its_settings(self):
         decision = {"mode": "transcode", "copy_audio": False, "audio": None}
-        self.assertEqual(app.play_url({"id": "e1"}, decision, {}, 3000, 720), "/media/e1/stream?m=transcode&ca=0&k=3000&h=720&c=2")
+        self.assertEqual(playback.play_url({"id": "e1"}, decision, {}, 3000, 720), "/media/e1/stream?m=transcode&ca=0&k=3000&h=720&c=2")
         decision = {"mode": "remux", "copy_audio": True, "audio": 0}
-        self.assertEqual(app.play_url({"id": "e1"}, decision, {"channels": 6}, 0, 0), "/media/e1/stream?m=remux&ca=1&k=0&h=0&c=6&a=0")
+        self.assertEqual(playback.play_url({"id": "e1"}, decision, {"channels": 6}, 0, 0), "/media/e1/stream?m=remux&ca=1&k=0&h=0&c=6&a=0")
 
     def test_the_channels_asked_never_go_over_six(self):
         decision = {"mode": "remux", "copy_audio": True, "audio": 1}
-        self.assertTrue(app.play_url({"id": "e1"}, decision, {"channels": 8}, 0, 0).endswith("&c=6&a=1"))
-        self.assertTrue(app.play_url({"id": "e1"}, decision, {"channels": 0}, 0, 0).endswith("&c=2&a=1"))
-        self.assertTrue(app.play_url({"id": "e1"}, decision, {"channels": 1}, 0, 0).endswith("&c=1&a=1"))
+        self.assertTrue(playback.play_url({"id": "e1"}, decision, {"channels": 8}, 0, 0).endswith("&c=6&a=1"))
+        self.assertTrue(playback.play_url({"id": "e1"}, decision, {"channels": 0}, 0, 0).endswith("&c=2&a=1"))
+        self.assertTrue(playback.play_url({"id": "e1"}, decision, {"channels": 1}, 0, 0).endswith("&c=1&a=1"))
 
     def test_a_4k_to_convert_is_asked_in_1080p_unless_a_height_was_chosen(self):
         converted = {"mode": "transcode"}
-        self.assertEqual(app.default_height(converted, {"height": 2160}, 0), 1080)
-        self.assertEqual(app.default_height(converted, {"height": 2160}, 720), 720)
-        self.assertEqual(app.default_height(converted, {"height": 1081}, 0), 1080)
-        self.assertEqual(app.default_height(converted, {"height": 1080}, 0), 0)
-        self.assertEqual(app.default_height({"mode": "remux"}, {"height": 2160}, 0), 0)
-        self.assertEqual(app.default_height(converted, {}, 0), 0)
+        self.assertEqual(playback.default_height(converted, {"height": 2160}, 0), 1080)
+        self.assertEqual(playback.default_height(converted, {"height": 2160}, 720), 720)
+        self.assertEqual(playback.default_height(converted, {"height": 1081}, 0), 1080)
+        self.assertEqual(playback.default_height(converted, {"height": 1080}, 0), 0)
+        self.assertEqual(playback.default_height({"mode": "remux"}, {"height": 2160}, 0), 0)
+        self.assertEqual(playback.default_height(converted, {}, 0), 0)
 
     def test_the_position_to_resume_from(self):
         self.db.replace_library("lib", [item("m1")], [entry("e1", "m1"), entry("e2", "m1"), entry("e3", "m1"), entry("e4", "m1")])
@@ -652,28 +653,28 @@ class TestPlaying(DbCase):
         self.db.save_progress("p", "e2", app.RESUME_MIN - 0.5, 100, False)
         self.db.save_progress("p", "e3", 50, 100, True)
         get = lambda ident: {"id": ident}
-        self.assertEqual(app.resume_position(self.hub, "p", get("e1")), app.RESUME_MIN)
+        self.assertEqual(playback.resume_position(self.hub, "p", get("e1")), app.RESUME_MIN)
         for ident in ("e2", "e3", "e4"):
-            self.assertEqual(app.resume_position(self.hub, "p", get(ident)), 0, ident)
-        self.assertEqual(app.resume_position(self.hub, "q", get("e1")), 0)
+            self.assertEqual(playback.resume_position(self.hub, "p", get(ident)), 0, ident)
+        self.assertEqual(playback.resume_position(self.hub, "q", get("e1")), 0)
 
     def test_the_title_of_the_show_of_an_episode(self):
         self.db.replace_library("lib", [item("s1", "show", title="Dark"), item("m1", title="Film")], [])
-        self.assertEqual(app.show_title(self.hub, {"item_id": "s1"}), "Dark")
-        self.assertEqual(app.show_title(self.hub, {"item_id": "m1"}), "")
-        self.assertEqual(app.show_title(self.hub, {"item_id": "absent"}), "")
+        self.assertEqual(playback.show_title(self.hub, {"item_id": "s1"}), "Dark")
+        self.assertEqual(playback.show_title(self.hub, {"item_id": "m1"}), "")
+        self.assertEqual(playback.show_title(self.hub, {"item_id": "absent"}), "")
 
     def test_the_next_file_is_summarized_when_it_is_a_video(self):
         following = {"id": "e2", "title": "Suite", "season": 1, "number": 2, "kind": "video", "duration": 5}
-        self.assertEqual(app.next_summary(following), {"id": "e2", "title": "Suite", "season": 1, "number": 2})
-        self.assertIsNone(app.next_summary({**following, "kind": "audio"}))
-        self.assertIsNone(app.next_summary(None))
+        self.assertEqual(playback.next_summary(following), {"id": "e2", "title": "Suite", "season": 1, "number": 2})
+        self.assertIsNone(playback.next_summary({**following, "kind": "audio"}))
+        self.assertIsNone(playback.next_summary(None))
 
     def test_a_subtitle_is_labelled_by_its_language_its_title_and_whether_it_is_forced(self):
-        self.assertEqual(app.sub_label({"lang": "fre", "title": "", "index": 0}), "Français")
-        self.assertEqual(app.sub_label({"lang": "fre", "title": "SDH", "index": 0, "forced": True}), "Français · SDH · Forcé")
-        self.assertEqual(app.sub_label({"lang": "", "title": "", "index": 3}), "Piste 4")
-        self.assertEqual(app.sub_label({"lang": "", "title": "Commentaires", "index": 0}), "Piste 1 · Commentaires")
+        self.assertEqual(playback.sub_label({"lang": "fre", "title": "", "index": 0}), "Français")
+        self.assertEqual(playback.sub_label({"lang": "fre", "title": "SDH", "index": 0, "forced": True}), "Français · SDH · Forcé")
+        self.assertEqual(playback.sub_label({"lang": "", "title": "", "index": 3}), "Piste 4")
+        self.assertEqual(playback.sub_label({"lang": "", "title": "Commentaires", "index": 0}), "Piste 1 · Commentaires")
 
 
 class TestSiteFiles(unittest.TestCase):

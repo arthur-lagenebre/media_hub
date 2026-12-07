@@ -25,6 +25,7 @@ from libraries.books import shelf  # noqa: E402
 from hub import enrich, urls  # noqa: E402
 from hub.db import Database  # noqa: E402
 from hub.server import app  # noqa: E402
+from hub.server import playback  # noqa: E402
 from hub.server.app import HttpError  # noqa: E402
 
 
@@ -290,7 +291,7 @@ class TestSectionsJson(unittest.TestCase):
 
 class TestPlayWarning(unittest.TestCase):
     def warning(self, mode="transcode", height=2160, codec="hevc"):
-        return app.play_warning({"mode": mode}, {"height": height, "codec": codec})
+        return playback.play_warning({"mode": mode}, {"height": height, "codec": codec})
 
     def test_a_4k_that_must_be_converted_is_flagged(self):
         for codec in ("hevc", "av1"):
@@ -302,14 +303,14 @@ class TestPlayWarning(unittest.TestCase):
         self.assertEqual(self.warning(mode="direct"), "")
         self.assertEqual(self.warning(mode="remux"), "")
         self.assertEqual(self.warning(codec="h264"), "")
-        self.assertEqual(app.play_warning({"mode": "transcode"}, {}), "")
-        self.assertEqual(app.play_warning({"mode": "transcode"}, {"height": 2160}), "")
-        self.assertEqual(app.play_warning({"mode": "transcode"}, {"codec": "hevc"}), "")                 # hauteur inconnue : pas du 4K
+        self.assertEqual(playback.play_warning({"mode": "transcode"}, {}), "")
+        self.assertEqual(playback.play_warning({"mode": "transcode"}, {"height": 2160}), "")
+        self.assertEqual(playback.play_warning({"mode": "transcode"}, {"codec": "hevc"}), "")                 # hauteur inconnue : pas du 4K
 
 
 class TestTrackLabel(unittest.TestCase):
     def label(self, **over):
-        return app.track_label({"lang": "fre", "title": "", "index": 0, **over})
+        return playback.track_label({"lang": "fre", "title": "", "index": 0, **over})
 
     def test_the_language_the_title_and_the_codec_with_its_channels(self):
         self.assertEqual(self.label(codec="ac3", channels=6), "Français (AC-3 5.1)")
@@ -643,10 +644,10 @@ class TestArtistSheet(unittest.TestCase):
 
 class TestSideLabel(unittest.TestCase):
     def test_the_words_of_the_hub_follow_the_language_of_the_page_and_nothing_else_does(self):
-        self.assertEqual(app.side_label("Français · Forcé · SDH"), "Français · Forcé · SDH")
-        self.assertEqual(app.side_label("Français · Forcé · SDH", "fr"), "Français · Forcé · SDH")
-        self.assertEqual(app.side_label("Français · Forcé · SDH", "en"), "Français · Forced · SDH")
-        self.assertEqual(app.side_label("Sous-titres", "en"), "Subtitles")
+        self.assertEqual(playback.side_label("Français · Forcé · SDH"), "Français · Forcé · SDH")
+        self.assertEqual(playback.side_label("Français · Forcé · SDH", "fr"), "Français · Forcé · SDH")
+        self.assertEqual(playback.side_label("Français · Forcé · SDH", "en"), "Français · Forced · SDH")
+        self.assertEqual(playback.side_label("Sous-titres", "en"), "Subtitles")
 
 
 class TestFirstChunk(unittest.TestCase):
@@ -654,13 +655,13 @@ class TestFirstChunk(unittest.TestCase):
         return types.SimpleNamespace(stdout=types.SimpleNamespace(read1=lambda n: data), wait=mock.Mock())
 
     def test_the_first_bytes_are_returned(self):
-        self.assertEqual(app.first_chunk(self.process(b"abc"), []), b"abc")
+        self.assertEqual(playback.first_chunk(self.process(b"abc"), []), b"abc")
 
     def test_no_byte_is_a_500_that_gives_the_last_line_ffmpeg_wrote(self):
         for errors, said in ((["premiere\nderniere\n"], "derniere"), (["  une seule  \n"], "une seule"), ([], "erreur inconnue"), (["  \n"], "erreur inconnue"), ([""], "erreur inconnue")):
             proc = self.process(b"")
-            with mock.patch.object(app.time, "sleep") as sleep, self.assertRaises(HttpError) as caught:
-                app.first_chunk(proc, errors)
+            with mock.patch.object(playback.time, "sleep") as sleep, self.assertRaises(HttpError) as caught:
+                playback.first_chunk(proc, errors)
             self.assertEqual((caught.exception.status, caught.exception.message), (500, "ffmpeg n'a rien produit : " + said), errors)
             proc.wait.assert_called_once_with(timeout=5)
             sleep.assert_called_once_with(0.05)
