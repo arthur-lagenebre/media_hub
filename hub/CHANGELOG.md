@@ -1,3 +1,6 @@
+## 0.56.6 — 2026-12-07
+- Si un fichier est modifié sur le NAS pendant que tu le regardes ou l'écoutes, le lecteur ne reste plus figé deux minutes : il reprend tout de suite.
+
 ## 0.56.5 — 2026-12-07
 - Quand des sous-titres ne peuvent pas être convertis ou qu'un fichier ne peut pas être analysé, le message d'erreur commence par une explication en français.
 

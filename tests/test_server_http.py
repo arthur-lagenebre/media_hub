@@ -123,12 +123,19 @@ class TestSendFile(RootCase):
             self.rig().send_file(self.root / "absent.mkv")
         self.assertEqual((caught.exception.status, caught.exception.message), (404, "fichier introuvable"))
 
-    def test_a_file_shorter_than_announced_ends_the_send(self):
+    def test_a_file_shorter_than_announced_ends_the_send_and_closes_the_connection(self):
         path = self.root / "court.bin"
         path.write_bytes(b"abc")
         rig = self.rig()
-        rig.copy_range(open(path, "rb"), 0, 100)
+        rig.close_connection = False
+        with open(path, "rb") as handle:
+            rig.copy_range(handle, 0, 100)
         self.assertEqual(rig.wfile.getvalue(), b"abc")
+        self.assertTrue(rig.close_connection)          # Content-Length annonçait 100 : garder la connexion ferait attendre au client 97 octets qui ne viendront pas
+
+    def test_a_complete_send_keeps_the_connection(self):
+        rig, _ = self.send()
+        self.assertFalse(rig.close_connection)
 
 
 class TestDispatch(RootCase):
