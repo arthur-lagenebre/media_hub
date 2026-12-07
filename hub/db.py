@@ -286,6 +286,13 @@ class Database:
             self._local.conn = conn
         return conn
 
+    def close(self):
+        """Ferme la connexion de ce fil, s'il en a une ; le prochain appel en ouvre une autre. Un fil qui s'arrête la ferme ici plutôt que par le ramasse-miettes (ResourceWarning)."""
+        conn = getattr(self._local, "conn", None)
+        if conn is not None:
+            self._local.conn = None
+            conn.close()
+
     def query(self, sql, params=()):
         return self.connection().execute(sql, params).fetchall()
 

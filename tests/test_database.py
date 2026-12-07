@@ -85,6 +85,20 @@ class TestOpening(TempCase):
         self.assertIsNone(self.db.one("SELECT name FROM sqlite_master WHERE name='essai'"))                    # annulée avec le reste
 
 
+class TestClose(TempCase):
+    def test_close_closes_the_connection_of_this_thread_and_the_next_call_opens_another(self):
+        first = self.db.connection()
+        self.db.close()
+        with self.assertRaises(sqlite3.ProgrammingError):
+            first.execute("SELECT 1")
+        self.assertIsNot(self.db.connection(), first)
+        self.assertEqual(self.db.kv_get("schema"), database.SCHEMA_VERSION)
+
+    def test_close_without_a_connection_does_nothing(self):
+        self.db.close()
+        self.db.close()
+
+
 class TestUploadMigration(TempCase):
     def old_base(self):
         """Une base en version 4 : une table `users` sans `can_upload`, des comptes, de la progression, des droits."""
