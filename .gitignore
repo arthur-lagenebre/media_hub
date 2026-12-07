@@ -35,3 +35,6 @@ Thumbs.db
 # Outils de qualité (ub-mode)
 .metrics/
 target/
+
+# Graphe du code (graphify)
+graphify-out/
