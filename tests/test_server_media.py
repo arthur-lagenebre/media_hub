@@ -316,11 +316,15 @@ class TestSubtitles(MediaCase):
         self.assertEqual(self.get("/api/subs/f1/s0.vtt").status, 404)
 
     def test_a_conversion_that_fails_is_a_500_with_its_message(self):
-        for error in (RuntimeError("ffmpeg a échoué"), OSError("illisible")):
-            self.inside.side_effect = error
-            reply = self.get("/api/subs/f1/e9.vtt")
-            self.assertEqual((reply.status, reply.json()), (500, {"error": str(error)}))
+        self.inside.side_effect = RuntimeError("conversion impossible : Invalid data found when processing input")
+        reply = self.get("/api/subs/f1/e9.vtt")
+        self.assertEqual((reply.status, reply.json()), (500, {"error": "conversion impossible : Invalid data found when processing input"}))
         self.assertFalse((self.root / "data" / "subs" / "f1-77-e9.vtt").exists())
+
+    def test_a_side_file_that_cannot_be_read_is_a_500_that_says_so_in_french(self):
+        self.beside.side_effect = PermissionError(13, "Permission denied")
+        reply = self.get("/api/subs/f1/s0.vtt")
+        self.assertEqual((reply.status, reply.json()), (500, {"error": "sous-titres illisibles : [Errno 13] Permission denied"}))
 
     def test_the_folder_of_the_cache_may_already_exist(self):
         self.get("/api/subs/f1/e3.vtt")
@@ -370,10 +374,9 @@ class TestPgsRoute(MediaCase):
         self.extract.assert_not_called()
 
     def test_an_extraction_that_fails_is_a_500_with_its_message(self):
-        for error in (RuntimeError("ffmpeg a échoué"), OSError("illisible")):
-            self.extract.side_effect = error
-            reply = self.get("/api/subs/f1/e0.sup")
-            self.assertEqual((reply.status, reply.json()), (500, {"error": str(error)}))
+        self.extract.side_effect = RuntimeError("extraction impossible : Stream map matches no streams")
+        reply = self.get("/api/subs/f1/e0.sup")
+        self.assertEqual((reply.status, reply.json()), (500, {"error": "extraction impossible : Stream map matches no streams"}))
         self.assertFalse((self.root / "data" / "subs" / "f1-77-e0.sup").exists())
 
 

@@ -79,6 +79,18 @@ def srt_to_vtt(text):
     return "WEBVTT\n\n" + TIMESTAMP.sub(r"\1.\2", text)
 
 
+def run_ffmpeg(cmd, timeout, failure):
+    """La sortie de ffmpeg lancé sur `cmd`. RuntimeError s'il ne peut pas tourner, échoue ou ne produit rien : `failure` (en français) d'abord, puis ce que ffmpeg ou le système en a dit, en anglais."""
+    try:
+        done = subprocess.run(cmd, capture_output=True, timeout=timeout)
+    except (OSError, subprocess.SubprocessError) as e:
+        raise RuntimeError(f"{failure} : {e}") from None
+    if done.returncode != 0 or not done.stdout:
+        said = done.stderr.decode("utf-8", "replace").strip()[:200]
+        raise RuntimeError(f"{failure} : {said}" if said else failure)
+    return done.stdout
+
+
 def ffmpeg_vtt(ffmpeg, source, stream=None, timeout=120):
     """WebVTT d'une piste du fichier (ou de sa première piste, pour un .ass) via ffmpeg."""
     if not ffmpeg:
@@ -86,10 +98,7 @@ def ffmpeg_vtt(ffmpeg, source, stream=None, timeout=120):
     cmd = [ffmpeg, "-v", "error", "-nostdin", "-i", str(source)]
     cmd += ["-map", f"0:s:{stream}"] if stream is not None else []
     cmd += ["-f", "webvtt", "pipe:1"]
-    done = subprocess.run(cmd, capture_output=True, timeout=timeout)
-    if done.returncode != 0 or not done.stdout:
-        raise RuntimeError(done.stderr.decode("utf-8", "replace").strip()[:200] or "conversion impossible")
-    return done.stdout.decode("utf-8", "replace")
+    return run_ffmpeg(cmd, timeout, "conversion impossible").decode("utf-8", "replace")
 
 
 def is_pgs(codec):
@@ -100,10 +109,7 @@ def ffmpeg_sup(ffmpeg, source, stream, timeout=900):
     """Une piste PGS du fichier telle quelle (format .sup), sans rien décoder : ffmpeg lit tout le fichier pour la trouver, d'où le délai large pour un remux de 30 Go."""
     if not ffmpeg:
         raise RuntimeError("ffmpeg est introuvable : impossible d'extraire ces sous-titres.")
-    done = subprocess.run([ffmpeg, "-v", "error", "-nostdin", "-i", str(source), "-map", f"0:s:{stream}", "-c", "copy", "-f", "sup", "pipe:1"], capture_output=True, timeout=timeout)
-    if done.returncode != 0 or not done.stdout:
-        raise RuntimeError(done.stderr.decode("utf-8", "replace").strip()[:200] or "extraction impossible")
-    return done.stdout
+    return run_ffmpeg([ffmpeg, "-v", "error", "-nostdin", "-i", str(source), "-map", f"0:s:{stream}", "-c", "copy", "-f", "sup", "pipe:1"], timeout, "extraction impossible")
 
 
 def side_vtt(ffmpeg, path):

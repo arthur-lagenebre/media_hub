@@ -1,3 +1,6 @@
+## 0.56.5 — 2026-12-07
+- Quand des sous-titres ne peuvent pas être convertis ou qu'un fichier ne peut pas être analysé, le message d'erreur commence par une explication en français.
+
 ## 0.56.4 — 2026-12-07
 - Dans « Nouvelle demande », le choix du type se fait entre « Films/Série » et « Artiste » : une seule recherche trouve à la fois les films et les séries.
 - À la télécommande, « Artiste » est maintenant à une seule flèche dans le menu.
