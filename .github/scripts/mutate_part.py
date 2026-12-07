@@ -24,7 +24,7 @@ import sys
 from pathlib import Path
 
 EQUIVALENTS = ".github/mutants-equivalents.json"     # les survivants acceptés, chacun avec sa raison : ils ne rendent pas la partie rouge
-BATCH_LINES = 400    # hub/server/app.py : 3300 lignes et 850 mutations, soit une centaine par tranche
+BATCH_LINES = 400    # hub/server/app.py : 3500 lignes et 850 mutations, soit une centaine par tranche
 SURVIVED = 3          # code de sortie de mutator quand un mutant survit
 # Modules dont les tests ne portent pas (tous) le nom : sans cela, toute la suite pour chaque mutant, ou de faux survivants.
 OWN_TESTS = {

@@ -23,6 +23,7 @@ from hub import accounts, activity, config
 from hub.activity import ACTIVE_SECONDS, ATTEMPTS_MAX, ATTEMPTS_PER_USER, KEEP_SECONDS, Activity, attempt_id
 from hub.origin import origin_of
 from hub.server import app
+from hub.server import playback
 
 FFMPEG = fixtures.FFMPEG
 PASSWORD = "un-mot-de-passe-ok"
@@ -698,8 +699,8 @@ class TestStreams(ActivityCase):
         seen = []
         proc = FakeProc(chunks, self.hub, seen)
         spy = Spy(self.hub, break_after)
-        with mock.patch.object(app, "probe_of", lambda hub, e: {"audio": [], "subs": []}), mock.patch.object(app, "stream_command", lambda *a: ["ffmpeg-bidon"]), \
-                mock.patch.object(app.subprocess, "Popen", lambda *a, **kw: proc):
+        with mock.patch.object(playback, "probe_of", lambda hub, e: {"audio": [], "subs": []}), mock.patch.object(playback, "stream_command", lambda *a: ["ffmpeg-bidon"]), \
+                mock.patch.object(playback.subprocess, "Popen", lambda *a, **kw: proc):
             _, reply = call(self.hub, "GET", f"/media/f1/stream?{query}", rig=spying(spy))
         return proc, seen, spy, reply
 
@@ -737,8 +738,8 @@ class TestStreams(ActivityCase):
                 return super().read1(n)
         self.hub.cfg.ffmpeg = "ffmpeg-bidon"
         proc = Dying([b"aaaa", b"bbbb"], self.hub, [])
-        with mock.patch.object(app, "probe_of", lambda hub, e: {"audio": [], "subs": []}), mock.patch.object(app, "stream_command", lambda *a: ["ffmpeg-bidon"]), \
-                mock.patch.object(app.subprocess, "Popen", lambda *a, **kw: proc):
+        with mock.patch.object(playback, "probe_of", lambda hub, e: {"audio": [], "subs": []}), mock.patch.object(playback, "stream_command", lambda *a: ["ffmpeg-bidon"]), \
+                mock.patch.object(playback.subprocess, "Popen", lambda *a, **kw: proc):
             _, reply = call(self.hub, "GET", "/media/f1/stream?m=remux")
         self.assertEqual(reply.status, 200)
         self.assertEqual((self.hub.active, self.free()), (0, True))
@@ -751,7 +752,7 @@ class TestStreams(ActivityCase):
             def __init__(self, *args, **kwargs):
                 super().__init__(*args, **kwargs)
                 started.append(self)
-        with mock.patch.object(app.threading, "Thread", Recorded):
+        with mock.patch.object(playback.threading, "Thread", Recorded):
             self.assertEqual(self.stream("m=remux")[3].status, 200)
         self.assertTrue(started)
         self.assertTrue(all(thread.daemon for thread in started))
@@ -761,8 +762,8 @@ class TestStreams(ActivityCase):
         self.assertEqual(reply.status, 500)
         self.hub.cfg.ffmpeg = "ffmpeg-bidon"
         proc = FakeProc([b"aaaa"], self.hub, [])
-        with mock.patch.object(app, "probe_of", lambda hub, e: {"audio": [], "subs": []}), mock.patch.object(app, "stream_command", lambda *a: ["ffmpeg-bidon"]), \
-                mock.patch.object(app.subprocess, "Popen", lambda *a, **kw: proc):
+        with mock.patch.object(playback, "probe_of", lambda hub, e: {"audio": [], "subs": []}), mock.patch.object(playback, "stream_command", lambda *a: ["ffmpeg-bidon"]), \
+                mock.patch.object(playback.subprocess, "Popen", lambda *a, **kw: proc):
             self.assertEqual(call(self.hub, "HEAD", "/media/f1/stream?m=remux")[1].status, 200)
         self.assertEqual(self.transfers(), [])
         self.assertEqual((self.hub.active, self.free()), (0, True))
@@ -812,8 +813,8 @@ class TestRoute(ActivityCase):
             self.assertNotIn(text, body)
 
     def test_a_decision_gives_its_device_to_the_transfers_of_the_same_client(self):
-        with mock.patch.object(app, "probe_of", lambda hub, e: {"audio": [], "subs": [], "duration": 0, "video": {}}), \
-                mock.patch.object(app.prober, "plan", lambda *a: {"mode": "direct", "why": ["lisible tel quel"], "audio": None, "copy_audio": True}):
+        with mock.patch.object(playback, "probe_of", lambda hub, e: {"audio": [], "subs": [], "duration": 0, "video": {}}), \
+                mock.patch.object(playback.prober, "plan", lambda *a: {"mode": "direct", "why": ["lisible tel quel"], "audio": None, "copy_audio": True}):
             play = call(self.hub, "POST", "/api/play/f1", {"device": "tv", "caps": {"video": ["h264"], "x": 1}}, {**self.cookie(self.bob), "User-Agent": "Mozilla/5.0 (Linux; Android 11) Chrome/110.0"})[1]
         self.assertEqual(play.status, 200)
         call(self.hub, "GET", "/media/f1/file", headers={**self.cookie(self.bob), "Range": "bytes=0-3", "User-Agent": "Mozilla/5.0 (Linux; Android 11) Chrome/110.0"})
@@ -824,8 +825,8 @@ class TestRoute(ActivityCase):
                          {"user": "bob", "device": "tv", "agent": "Chrome 110 · Android", "entry": "f1", "title": "Le Film", "caps": {"video": ["h264"]}, "mode": "direct", "why": ["lisible tel quel"]})
 
     def test_a_play_without_a_device_is_valid_and_hostile_values_are_cleaned(self):
-        with mock.patch.object(app, "probe_of", lambda hub, e: {"audio": [], "subs": [], "duration": 0, "video": {}}), \
-                mock.patch.object(app.prober, "plan", lambda *a: {"mode": "direct", "why": [], "audio": None, "copy_audio": True}):
+        with mock.patch.object(playback, "probe_of", lambda hub, e: {"audio": [], "subs": [], "duration": 0, "video": {}}), \
+                mock.patch.object(playback.prober, "plan", lambda *a: {"mode": "direct", "why": [], "audio": None, "copy_audio": True}):
             self.assertEqual(call(self.hub, "POST", "/api/play/f1", {}, self.cookie(self.bob))[1].status, 200)
             self.assertEqual(call(self.hub, "POST", "/api/play/f1", {"device": "<img src=x onerror=1>", "caps": {"video": ["h264", "x" * 999, 7], "path": "/srv"}}, self.cookie(self.bob))[1].status, 200)
         newest, oldest = self.read().json()["decisions"]
@@ -950,14 +951,14 @@ class TestLiveStreams(Live):
     def test_the_counters_come_back_to_zero_when_ffmpeg_is_killed(self):
         plan = self.play()
         started = []
-        real = app.subprocess.Popen
+        real = playback.subprocess.Popen
 
         def recording(*args, **kw):
             proc = real(*args, **kw)
             started.append(proc)
             return proc
 
-        with mock.patch.object(app.subprocess, "Popen", recording):
+        with mock.patch.object(playback.subprocess, "Popen", recording):
             conn = http.client.HTTPConnection("127.0.0.1", self.run_.port, timeout=30)
             conn.request("GET", plan["url"])
             response = conn.getresponse()

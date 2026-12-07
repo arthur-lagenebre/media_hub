@@ -20,7 +20,7 @@ Tu relis les changements de **media_hub**, un serveur de médiathèque (films, s
 
 **Aucune dépendance pip obligatoire.** Bibliothèque standard uniquement ; Pillow est facultatif (le code doit fonctionner sans). Ajouter un `import` tiers non protégé par `try/except ImportError` est un défaut. Les imports `libraries.*` viennent du dépôt voisin `media_library`.
 
-**Sécurité du serveur** (`hub/server/app.py`) :
+**Sécurité du serveur** (`hub/server/app.py`, et `hub/server/playback.py` où vivent le sous-processus ffmpeg et `HUB_MAX_STREAMS`) :
 - chemins : tout chemin construit depuis une URL ou un paramètre doit être résolu puis vérifié (pas de `..`, pas de sortie de la racine de la bibliothèque ou de `hub/web`) ;
 - authentification : toute nouvelle route passe par le contrôle de mot de passe/cookie (`hmac.compare_digest`, jamais `==`) ; les routes `POST` vérifient aussi le jeton ;
 - sorties : pas de HTML construit par concaténation avec des données de fichiers ; les contenus d'epub restent servis avec une CSP sans script ;

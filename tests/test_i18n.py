@@ -193,27 +193,28 @@ class TestLabels(unittest.TestCase):
     """Les libellés que le serveur compose lui-même (pistes audio, sous-titres) suivent la langue de la requête."""
 
     def setUp(self):
-        from hub.server import app
+        from hub.server import app, playback
         self.app = app
+        self.playback = playback
 
     def test_audio_tracks(self):
         track = {"lang": "", "title": "", "index": 2, "codec": "aac", "channels": 2}
-        self.assertEqual(self.app.track_label(track), "Piste 3 (AAC stéréo)")
-        self.assertEqual(self.app.track_label(track, "en"), "Track 3 (AAC stereo)")
-        self.assertEqual(self.app.track_label({**track, "lang": "fre"}, "en"), "Français (AAC stereo)")
+        self.assertEqual(self.playback.track_label(track), "Piste 3 (AAC stéréo)")
+        self.assertEqual(self.playback.track_label(track, "en"), "Track 3 (AAC stereo)")
+        self.assertEqual(self.playback.track_label({**track, "lang": "fre"}, "en"), "Français (AAC stereo)")
 
     def test_subtitles(self):
         sub = {"lang": "", "title": "", "index": 3, "forced": True}
-        self.assertEqual(self.app.sub_label(sub), "Piste 4 · Forcé")
-        self.assertEqual(self.app.sub_label(sub, "en"), "Track 4 · Forced")
+        self.assertEqual(self.playback.sub_label(sub), "Piste 4 · Forcé")
+        self.assertEqual(self.playback.sub_label(sub, "en"), "Track 4 · Forced")
 
     def test_subtitle_files_next_to_the_video(self):
-        self.assertEqual(self.app.side_label("Français · Forcé · SDH"), "Français · Forcé · SDH")
-        self.assertEqual(self.app.side_label("Français · Forcé · SDH", "en"), "Français · Forced · SDH")
-        self.assertEqual(self.app.side_label("Sous-titres", "en"), "Subtitles")
+        self.assertEqual(self.playback.side_label("Français · Forcé · SDH"), "Français · Forcé · SDH")
+        self.assertEqual(self.playback.side_label("Français · Forcé · SDH", "en"), "Français · Forced · SDH")
+        self.assertEqual(self.playback.side_label("Sous-titres", "en"), "Subtitles")
 
     def test_an_unknown_language_is_french(self):
-        self.assertEqual(self.app.track_label({"lang": "", "title": "", "index": 0}, "de"), "Piste 1")
+        self.assertEqual(self.playback.track_label({"lang": "", "title": "", "index": 0}, "de"), "Piste 1")
 
     def test_the_country_of_an_artist(self):
         info = {"type": "Group", "area": "Sweden", "begin": "1998", "end": "2016"}

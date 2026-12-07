@@ -16,6 +16,7 @@ from tests.rig import MiniHub, call
 from tests.test_server_views import entry, item
 from hub import accounts, config, prefs
 from hub.server import app
+from hub.server import playback
 from hub.server.app import HttpError
 
 ME = accounts.FIRST_ID
@@ -59,7 +60,7 @@ class TestPlayChapters(MediaCase):
     def setUp(self):
         super().setUp()
         self.fill([item("mv", title="Film")], [entry("f1", "mv")])
-        self.summary = app.prober.summarize({"format": {"format_name": "mp4", "duration": "100"}, "streams": [{"codec_type": "video", "codec_name": "h264", "width": 640, "height": 360}]})
+        self.summary = playback.prober.summarize({"format": {"format_name": "mp4", "duration": "100"}, "streams": [{"codec_type": "video", "codec_name": "h264", "width": 640, "height": 360}]})
 
     def play(self):
         reply = self.post("/api/play/f1", {"caps": {"video": ["h264"], "audio": ["aac"], "containers": ["mp4"]}})
@@ -68,24 +69,24 @@ class TestPlayChapters(MediaCase):
 
     def test_an_old_summary_plays_without_chapters_and_without_ffprobe(self):
         self.db.set_probe("f1", {k: v for k, v in self.summary.items() if k not in ("chapters", "probe_version")})
-        with mock.patch.object(app.prober, "run_ffprobe") as run:
+        with mock.patch.object(playback.prober, "run_ffprobe") as run:
             self.assertEqual(self.play()["chapters"], [])
         run.assert_not_called()
 
     def test_the_chapters_of_the_summary_are_given_to_the_player(self):
         self.db.set_probe("f1", {**self.summary, "chapters": self.CHAPTERS})
-        with mock.patch.object(app.prober, "run_ffprobe") as run:
+        with mock.patch.object(playback.prober, "run_ffprobe") as run:
             self.assertEqual(self.play()["chapters"], self.PLAYED)
         run.assert_not_called()
 
     def test_a_chapter_kept_by_0_37_0_is_recognised_with_the_titles_known_today(self):
         self.db.set_probe("f1", {**self.summary, "chapters": [{"title": "Main Titles", "start": 0.0, "end": 30.0, "skip": None}]})
-        with mock.patch.object(app.prober, "run_ffprobe") as run:
+        with mock.patch.object(playback.prober, "run_ffprobe") as run:
             self.assertEqual(self.play()["chapters"], [{"title": "Main Titles", "start": 0.0, "end": 30.0, "skip": "intro"}])
         run.assert_not_called()
 
     def test_a_file_never_probed_is_probed_once_and_gives_its_chapters(self):
-        with mock.patch.object(app.prober, "run_ffprobe", return_value={**self.summary, "chapters": self.CHAPTERS}) as run:
+        with mock.patch.object(playback.prober, "run_ffprobe", return_value={**self.summary, "chapters": self.CHAPTERS}) as run:
             self.assertEqual(self.play()["chapters"], self.PLAYED)
             self.assertEqual(self.play()["chapters"], self.PLAYED)
         self.assertEqual(run.call_count, 1)
@@ -100,8 +101,8 @@ class TestPlay(MediaCase):
         self.probe = json.loads(json.dumps(PROBE))
         self.decision = {"mode": "direct", "why": "lisible tel quel", "audio": 2, "copy_audio": True}
         self.asked = []                                                                     # la piste audio passée au plan, à chaque appel
-        for patcher in (mock.patch.object(app, "probe_of", lambda hub, e: self.probe), mock.patch.object(app.prober, "plan", lambda *a: self.asked.append(a[2]) or self.decision),
-                        mock.patch.object(app.subtitles, "side_files", lambda path: self.sides)):
+        for patcher in (mock.patch.object(playback, "probe_of", lambda hub, e: self.probe), mock.patch.object(playback.prober, "plan", lambda *a: self.asked.append(a[2]) or self.decision),
+                        mock.patch.object(playback.subtitles, "side_files", lambda path: self.sides)):
             patcher.start()
             self.addCleanup(patcher.stop)
         self.sides = []
@@ -229,8 +230,8 @@ class TestStreamCommand(unittest.TestCase):
     def command(self, query, audio=True):
         hub = types.SimpleNamespace(cfg=types.SimpleNamespace(ffmpeg="ff"))
         probe = {"audio": [{"index": 1}] if audio else []}
-        with mock.patch.object(app.prober, "ffmpeg_command", return_value=["ff"]) as built:
-            app.stream_command(hub, Path("f.mkv"), probe, query)
+        with mock.patch.object(playback.prober, "ffmpeg_command", return_value=["ff"]) as built:
+            playback.stream_command(hub, Path("f.mkv"), probe, query)
         args, kwargs = built.call_args
         return args[3], kwargs
 
@@ -266,10 +267,10 @@ class TestStreamCommand(unittest.TestCase):
             self.assertEqual((caught.exception.status, caught.exception.message), (400, f"paramètre {key} invalide"), key)
 
     def test_query_number_defaults_to_zero(self):
-        self.assertEqual(app.query_number({}, "k"), 0)
-        self.assertEqual(app.query_number({"k": "7"}, "k"), 7)
-        self.assertEqual(app.query_number({}, "k", int, 5), 5)
-        self.assertEqual(app.query_number({"s": "1.5"}, "s", float, 0.0), 1.5)
+        self.assertEqual(playback.query_number({}, "k"), 0)
+        self.assertEqual(playback.query_number({"k": "7"}, "k"), 7)
+        self.assertEqual(playback.query_number({}, "k", int, 5), 5)
+        self.assertEqual(playback.query_number({"s": "1.5"}, "s", float, 0.0), 1.5)
 
 
 class TestSubtitles(MediaCase):
@@ -280,8 +281,8 @@ class TestSubtitles(MediaCase):
         self.side = self.lib.path / "f.fr.srt"
         self.side.write_text("1", encoding="utf-8")
         self.sides = [{"index": 0, "label": "Français", "lang": "fre", "forced": False, "path": self.side}]
-        patchers = (mock.patch.object(app.subtitles, "side_files", lambda path: self.sides), mock.patch.object(app.subtitles, "ffmpeg_vtt", return_value="WEBVTT\n\nmkv"),
-                    mock.patch.object(app.subtitles, "side_vtt", return_value="WEBVTT\n\nfichier"))
+        patchers = (mock.patch.object(playback.subtitles, "side_files", lambda path: self.sides), mock.patch.object(playback.subtitles, "ffmpeg_vtt", return_value="WEBVTT\n\nmkv"),
+                    mock.patch.object(playback.subtitles, "side_vtt", return_value="WEBVTT\n\nfichier"))
         self.inside, self.beside = [patcher.start() for patcher in patchers][1:]
         for patcher in patchers:
             self.addCleanup(patcher.stop)
@@ -347,8 +348,8 @@ class TestPgsRoute(MediaCase):
         self.side = self.lib.path / "f.fr.srt"
         self.side.write_text("1", encoding="utf-8")
         self.sides = [{"index": 0, "label": "Français", "lang": "fre", "forced": False, "path": self.side}]
-        patchers = (mock.patch.object(app, "probe_of", lambda hub, e: self.PGS), mock.patch.object(app.subtitles, "side_files", lambda path: self.sides),
-                    mock.patch.object(app.subtitles, "ffmpeg_sup", return_value=b"PGS"))
+        patchers = (mock.patch.object(playback, "probe_of", lambda hub, e: self.PGS), mock.patch.object(playback.subtitles, "side_files", lambda path: self.sides),
+                    mock.patch.object(playback.subtitles, "ffmpeg_sup", return_value=b"PGS"))
         self.extract = [patcher.start() for patcher in patchers][2]
         for patcher in patchers:
             self.addCleanup(patcher.stop)
@@ -516,16 +517,16 @@ class TestBookDirection(MediaCase):
 class TestSubtitleList(unittest.TestCase):
     def test_a_file_next_to_the_video_is_never_the_default_one(self):
         side = {"index": 0, "label": "Français", "lang": "fre", "forced": True, "path": Path("x.srt")}
-        with mock.patch.object(app.subtitles, "side_files", return_value=[side]):
-            out = app.subtitle_list(None, {"id": "e1"}, {"subs": []}, Path("x.mkv"))
+        with mock.patch.object(playback.subtitles, "side_files", return_value=[side]):
+            out = playback.subtitle_list(None, {"id": "e1"}, {"subs": []}, Path("x.mkv"))
         self.assertEqual(out, [{"id": "s0", "label": "Français", "lang": "fre", "forced": True, "default": False, "text": True, "image": "", "where": "fichier", "url": "/api/subs/e1/s0.vtt"}])
 
     def test_a_blu_ray_track_has_an_address_but_a_dvd_one_has_none(self):
         probe = {"subs": [{"index": 0, "lang": "fre", "title": "", "forced": False, "default": False, "text": False, "codec": "hdmv_pgs_subtitle"},
                           {"index": 1, "lang": "eng", "title": "", "forced": False, "default": False, "text": False, "codec": "dvd_subtitle"},
                           {"index": 2, "lang": "eng", "title": "", "forced": False, "default": False, "text": True, "codec": "subrip"}]}
-        with mock.patch.object(app.subtitles, "side_files", return_value=[]):
-            out = app.subtitle_list(None, {"id": "e1"}, probe, Path("x.mkv"))
+        with mock.patch.object(playback.subtitles, "side_files", return_value=[]):
+            out = playback.subtitle_list(None, {"id": "e1"}, probe, Path("x.mkv"))
         self.assertEqual([(s["id"], s["text"], s["image"], s["url"]) for s in out],
                          [("e0", False, "pgs", "/api/subs/e1/e0.sup"), ("e1", False, "", ""), ("e2", True, "", "/api/subs/e1/e2.vtt")])
 
