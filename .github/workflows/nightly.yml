@@ -26,6 +26,8 @@ env:
   # Les deux outils ne sont pas versionnés : on les épingle, pour qu'une passe se rejoue à l'identique.
   # crapper l'est dans .github/actions/setup, au même commit que dans mutator.yml.
   MUTATOR_REF: a5a0cb803b66e0cdb8bf471b3b08af701d424a41
+  # Leurs lanceurs installent tree-sitter sans borne : pip suit ces versions (tree-sitter-language-pack 2.0 les casse).
+  PIP_CONSTRAINT: ${{ github.workspace }}/media_hub/.github/constraints.txt
   # Les modules de tests des onze parts de « serveur » (voir la matrice de mutator) : ceux du serveur, plus ceux qui
   # appellent ses routes sans porter son nom (activité, sauvegarde, téléchargements, étiquettes, avis, demandes,
   # suggestions). Sans eux, la tranche des demandes et des suggestions gardait 29 survivants pour 6 tués (run 44567224895).

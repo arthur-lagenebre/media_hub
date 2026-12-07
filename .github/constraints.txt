@@ -1,0 +1,5 @@
+# Versions de tree-sitter pour crapper, mutator et dryer, dont les lanceurs installent leurs dépendances sans borne
+# (PIP_CONSTRAINT dans nightly.yml et mutator.yml, -c dans quality.yml). tree-sitter-language-pack 2.0 a retiré
+# `download`, qu'ils importent. Monter ces versions avec leurs commits épinglés, après avoir vérifié qu'ils tournent.
+tree-sitter==0.27.0
+tree-sitter-language-pack==1.29.0

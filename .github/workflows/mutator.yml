@@ -23,6 +23,8 @@ env:
   # Les deux outils ne sont pas versionnés : on les épingle, pour qu'un run se rejoue à l'identique.
   MUTATOR_REF: a5a0cb803b66e0cdb8bf471b3b08af701d424a41
   CRAPPER_REF: 6fd92c4c9bcc56efb64a2f8743d5a2993bcfd42d
+  # Leurs lanceurs installent tree-sitter sans borne : pip suit ces versions (tree-sitter-language-pack 2.0 les casse).
+  PIP_CONSTRAINT: ${{ github.workspace }}/media_hub/.github/constraints.txt
 
 jobs:
   mutator:
