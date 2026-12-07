@@ -1853,13 +1853,13 @@
     return { el: el, nav: '#/settings', refresh: function () { load(null, true); } };          // au retour : l'administrateur a pu répondre
   });
 
-  // #/request?q=<texte>&kind=movie|show|artist : chercher un film ou une série dans TMDB (par le serveur : GET /api/requests/search), ou un artiste dans MusicBrainz (GET /api/requests/artists), que la médiathèque n'a pas, pour le demander.
+  // #/request?q=<texte> cherche films et séries dans TMDB (GET /api/requests/search). Avec kind=artist, la page ouvre la recherche MusicBrainz (GET /api/requests/artists).
   // Chaque résultat dit ce qu'on peut en faire, comme une case grisée (ASK) : « Demander » (la même fenêtre), « Demandé » (retirer la sienne), « Demander aussi », « Refusé » ; « Ouvrir » quand il est déjà là.
   // La recherche de TMDB part 400 ms après la dernière frappe, ou sur Entrée (qui mène alors au premier résultat) ; une réponse périmée (une recherche est partie depuis) est ignorée.
   // Une erreur (429, 502, 503…) s'affiche à la place de l'état, sans effacer les résultats d'avant. Titres et résumés viennent de TMDB : toujours en texte.
   // « Artiste » : la recherche de MusicBrainz ne part qu'à Entrée ou au bouton « Chercher », jamais à la frappe (le serveur n'interroge MusicBrainz qu'une fois par seconde pour tout le hub). Les homonymes se départagent par leur précision, leur type, leur pays et leurs années.
   // « Demander « <nom> » tel quel » reste sous les résultats, et après une panne ou une recherche sans résultat : MusicBrainz ne doit pas empêcher de demander un artiste, qui peut ne pas y être. Sans clé TMDB sur le serveur, c'est le seul choix, et il n'y a pas de menu.
-  var REQUEST_KINDS = [['', H.t('Les deux')], ['movie', H.t('Films')], ['show', H.t('Séries')], ['artist', H.t('Artiste')]];
+  var REQUEST_KINDS = [['', H.t('Films/Série')], ['artist', H.t('Artiste')]];
   // Ce que MusicBrainz appelle le type d'un artiste ; un type que la table ne connaît pas s'affiche tel que MusicBrainz le donne.
   var ARTIST_TYPES = { Group: H.t('Groupe'), Person: H.t('Personne'), Orchestra: H.t('Orchestre'), Choir: H.t('Chœur'), Character: H.t('Personnage'), Other: H.t('Autre') };
   function today() {
@@ -1932,7 +1932,7 @@
       return { el: closed, nav: '#/settings' };
     }
     var title = searching ? H.t('Demander un film, une série ou un artiste') : H.t('Demander un artiste');
-    var kind = !searching ? 'artist' : query && (query.kind === 'movie' || query.kind === 'show' || query.kind === 'artist') ? query.kind : '';
+    var kind = !searching || (query && query.kind === 'artist') ? 'artist' : '';
     // `seq` : la dernière recherche partie ; `asked` : ce qu'elle cherchait (sorte et texte), effacé après une erreur ; `reproach` : « Écris le nom » est affiché ; `wasArtist` : la liste montre des artistes
     var seq = 0, timer = null, asked = null, toResults = false, reproach = false, wasArtist = false;
     var say = h('p', { class: 'rqsay muted', role: 'status' }), list = h('div', { class: 'rqhits' });
@@ -2021,14 +2021,14 @@
     }
     function run() {
       if (kind === 'artist') return;
-      var q = input.value.trim(), what = kind + '|' + q;
+      var q = input.value.trim(), what = 'tmdb|' + q;
       if (q.length < 2) { seq++; asked = null; toResults = false; list.removeAttribute('aria-busy'); H.clear(list); tell(q ? H.t('Tape au moins deux lettres.') : ''); return; }
       if (what === asked) { if (toResults && !list.hasAttribute('aria-busy')) landOnResults(); return; }          // déjà cherché (ou en cours) : rien à redemander
       var mine = ++seq;
       asked = what;
       list.setAttribute('aria-busy', 'true');
       tell(H.t('Recherche…'));
-      H.api('/api/requests/search?q=' + encodeURIComponent(q) + (kind ? '&kind=' + kind : '')).then(function (res) {
+      H.api('/api/requests/search?q=' + encodeURIComponent(q)).then(function (res) {
         if (mine !== seq) return;          // une recherche est partie depuis : celle-ci est périmée
         var results = (res && res.results) || [];
         list.removeAttribute('aria-busy');
