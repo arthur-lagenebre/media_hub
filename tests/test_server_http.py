@@ -7,6 +7,7 @@ import io
 import json
 import re
 import shutil
+import sqlite3
 import tempfile
 import unittest
 from http.server import BaseHTTPRequestHandler
@@ -132,6 +133,12 @@ class TestSendFile(RootCase):
             rig.copy_range(handle, 0, 100)
         self.assertEqual(rig.wfile.getvalue(), b"abc")
         self.assertTrue(rig.close_connection)          # Content-Length annonçait 100 : garder la connexion ferait attendre au client 97 octets qui ne viendront pas
+
+    def test_the_end_of_a_connection_closes_its_database_connection(self):
+        conn = self.hub.db.connection()
+        self.rig().finish()
+        with self.assertRaises(sqlite3.ProgrammingError):             # sans ça, elle attendait le ramasse-miettes (ResourceWarning)
+            conn.execute("SELECT 1")
 
     def test_a_complete_send_keeps_the_connection(self):
         rig, _ = self.send()

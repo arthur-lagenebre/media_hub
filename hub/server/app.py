@@ -368,6 +368,14 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, TimeoutError):
             self.close_connection = True        # le lecteur est parti en cours de route : rien d'anormal
 
+    def finish(self):
+        """Fin de la connexion : son fil s'arrête, sa connexion à la base aussi (voir Database.close)."""
+        try:
+            super().finish()
+        finally:
+            if self.hub is not None:
+                self.hub.db.close()
+
     # --- Réponses ---------------------------------------------------------
     def send_body(self, body, mime, status=200, headers=None, head=False):
         self.send_response(status)
