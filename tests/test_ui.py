@@ -12628,7 +12628,7 @@ class TestRequestSearchInTheUi(RequestSearchCase):
         self.assertEqual(self.view(page, "h1").inner_text(), "Demander un film, une série ou un artiste")
         reply = self.search(page, "grand")
         self.assertIn("q=grand", reply.url)
-        self.assertNotIn("kind=", reply.url)                                                                 # « Les deux » : films et séries
+        self.assertNotIn("kind=", reply.url)                                                                 # « Films/Série » cherche les deux
         hits = self.hits(page)
         expect(hits).to_have_count(3)
         self.assertEqual(hits.locator(".rqkind").all_inner_texts(), ["Film", "Film", "Série"])               # les films d'abord, la sorte en toutes lettres
@@ -12663,22 +12663,12 @@ class TestRequestSearchInTheUi(RequestSearchCase):
         self.assertEqual(searches, [])
         self.assertEqual([(r["kind"], r["tmdb"], r["note"], r["title"]) for r in self.mine("alice")], [("movie", 4001, "Pour le week-end", "Le Grand Voyage")])
 
-    def test_a_series_is_found_with_the_series_choice_and_requested_without_a_message(self):
+    def test_a_series_is_found_alongside_films_and_requested_without_a_message(self):
         page = self.session("alice")
-        self.open(page, self.PAGE)
-        self.search(page, "grand")
+        self.open(page, self.PAGE + "?kind=show")                                                           # une ancienne adresse ouvre la recherche commune
+        reply = self.search(page, "grand")
+        self.assertNotIn("kind=", reply.url)
         expect(self.hits(page)).to_have_count(3)
-        choice = self.view(page, "[data-key=rq-kind]")
-        self.assertIn("Les deux", choice.inner_text())
-        choice.click()
-        menu = self.dialog(page)
-        self.assertTrue(menu.evaluate("e => e.classList.contains('choice')"))                                # une liste comme « Tri » ou « Genre »
-        self.assertEqual([t.strip() for t in menu.locator(".opt").all_inner_texts()], ["Les deux", "Films", "Séries", "Artiste"])
-        with self.searched(page) as info:                                                                    # changer de sorte relance la recherche
-            menu.locator(".opt", has_text="Séries").click()
-        self.assertIn("kind=show", info.value.url)
-        self.assertIn("Séries", choice.inner_text())
-        expect(self.hits(page)).to_have_count(1)
         hit = self.hit(page, "La Grande Série")
         self.assertEqual(hit.locator(".rqkind").inner_text(), "Série")
         hit.locator("button").click()
@@ -12854,19 +12844,18 @@ class TestRequestSearchInTheUi(RequestSearchCase):
         page.keyboard.press("Enter")
         menu = self.dialog(page)
         menu.wait_for()
-        page.keyboard.press("ArrowDown")
         page.keyboard.press("Enter")
         menu.wait_for(state="detached")
         self.focused_key(page, "rq-kind")
-        self.assertIn("Films", self.view(page, "[data-key=rq-kind]").inner_text())
+        self.assertIn("Films/Série", self.view(page, "[data-key=rq-kind]").inner_text())
         page.keyboard.press("ArrowLeft")
         page.wait_for_function("document.activeElement && document.activeElement.type === 'search'")
         with self.searched(page) as info:
             page.keyboard.type("grand")
             page.keyboard.press("Enter")
-        self.assertIn("kind=movie", info.value.url)
+        self.assertNotIn("kind=", info.value.url)
         self.focused_key(page, "rq-movie-4001")                                                             # Entrée mène au premier résultat
-        expect(self.hits(page)).to_have_count(2)
+        expect(self.hits(page)).to_have_count(3)
         page.keyboard.press("ArrowDown")
         self.focused_key(page, "rq-movie-4002")
         page.keyboard.press("ArrowUp")
@@ -12907,7 +12896,7 @@ class TestRequestSearchInTheUi(RequestSearchCase):
         expect(self.view(page, "[data-key=req-new]")).to_have_text("New request")
         self.open(page, self.PAGE)
         self.assertEqual(self.view(page, "h1").inner_text(), "Request a movie, a series or an artist")
-        self.assertIn("Both", self.view(page, "[data-key=rq-kind]").inner_text())
+        self.assertIn("Movies/Series", self.view(page, "[data-key=rq-kind]").inner_text())
         self.search(page, "grand")
         expect(self.hits(page)).to_have_count(3)
         self.assertEqual(self.hits(page).locator(".rqkind").all_inner_texts(), ["Movie", "Movie", "Series"])
@@ -13554,8 +13543,7 @@ class TestArtistRequestsInTheUi(RequestSearchCase):
         self.assertNotEqual(page.evaluate("getComputedStyle(document.activeElement).outlineStyle"), "none")   # le focus se voit
         page.keyboard.press("Enter")
         self.dialog(page).wait_for()
-        for _ in range(3):
-            page.keyboard.press("ArrowDown")
+        page.keyboard.press("ArrowDown")
         page.keyboard.press("Enter")
         self.dialog(page).wait_for(state="detached")
         self.focused_key(page, "rq-kind")
@@ -13679,7 +13667,7 @@ class TestArtistRequestsInTheUi(RequestSearchCase):
         self.view(page, "[data-key=rq-asis]").wait_for()
         self.assertEqual((searches, self.tmdb.calls, self.mb.asked), ([], [], ["grand"]))
         with self.searched(page):
-            self.pick_kind(page, "Films")                                                                    # revenir aux films relance la recherche du texte tapé
+            self.pick_kind(page, "Films/Série")                                                              # revenir aux titres relance la recherche du texte tapé
         expect(self.field(page)).to_have_attribute("placeholder", "Titre d’un film ou d’une série")
         expect(self.view(page, "[data-key=rq-search]")).to_be_hidden()
         expect(self.view(page, "[data-key=rq-asis]")).to_have_count(0)                                       # les résultats d'artistes sont partis
@@ -13691,12 +13679,16 @@ class TestArtistRequestsInTheUi(RequestSearchCase):
         self.assertEqual(sent.value.status, 201)
         self.assertEqual([(r["kind"], r["tmdb"]) for r in self.mine("alice")], [("movie", 4001)])
 
-    def test_the_menu_lists_the_artist_after_the_films_and_series(self):
+    def test_the_menu_only_offers_films_and_series_together_or_an_artist(self):
         page = self.session("alice")
         self.open(page, self.PAGE)
         self.assertEqual(self.view(page, "h1").inner_text(), "Demander un film, une série ou un artiste")
-        self.view(page, "[data-key=rq-kind]").click()
-        self.assertEqual([t.strip() for t in self.dialog(page).locator(".opt").all_inner_texts()], ["Les deux", "Films", "Séries", "Artiste"])
+        choice = self.view(page, "[data-key=rq-kind]")
+        expect(choice).to_contain_text("Films/Série")
+        choice.click()
+        menu = self.dialog(page)
+        expect(menu).to_have_class(re.compile(r"\bchoice\b"))
+        expect(menu.locator(".opt")).to_have_text(["Films/Série", "Artiste"])
 
     # --- Télécommande, anglais ---------------------------------------------------------------
     def test_the_remote_alone_asks_an_artist(self):
@@ -13706,8 +13698,6 @@ class TestArtistRequestsInTheUi(RequestSearchCase):
         page.keyboard.press("Enter")
         menu = self.dialog(page)
         menu.wait_for()
-        page.keyboard.press("ArrowDown")
-        page.keyboard.press("ArrowDown")
         page.keyboard.press("ArrowDown")
         page.keyboard.press("Enter")
         menu.wait_for(state="detached")
@@ -13736,7 +13726,7 @@ class TestArtistRequestsInTheUi(RequestSearchCase):
         self.open(page, self.PAGE)
         self.assertEqual(self.view(page, "h1").inner_text(), "Request a movie, a series or an artist")
         self.view(page, "[data-key=rq-kind]").click()
-        self.assertEqual([t.strip() for t in self.dialog(page).locator(".opt").all_inner_texts()], ["Both", "Movies", "Series", "Artist"])
+        expect(self.dialog(page).locator(".opt")).to_have_text(["Movies/Series", "Artist"])
         self.dialog(page).locator(".opt", has_text="Artist").click()
         expect(self.field(page)).to_have_attribute("placeholder", "Artist name")
         self.view(page, "[data-key=rq-search]").click()

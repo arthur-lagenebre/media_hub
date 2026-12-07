@@ -1013,7 +1013,7 @@
     'Titre d’un film ou d’une série': 'Title of a movie or a series',
     'Titre à chercher dans TMDB': 'Title to search for in TMDB',
     'Type': 'Type',
-    'Les deux': 'Both',
+    'Films/Série': 'Movies/Series',
     'Séries': 'Series',
     'Recherche…': 'Searching…',
     'Aucun titre trouvé dans TMDB pour « {q} ».': 'No title found in TMDB for “{q}”.',
