@@ -477,6 +477,11 @@ class TestSeed(AccountsDb):
         self.assertEqual([r["name"] for r in accounts.rows(self.db)], ["chef"])
         self.assertEqual(accounts.authenticate(self.db, "chef", "premier-mot-de-passe")["name"], "chef")
 
+    def test_an_invalid_hub_admin_stops_the_hub_and_says_why(self):
+        with self.assertRaisesRegex(SystemExit, f"^HUB_ADMIN invalide : le nom doit faire de 1 à {accounts.MAX_NAME} caractères$"):
+            accounts.seed(self.db, self.cfg("premier-mot-de-passe", admin="x" * (accounts.MAX_NAME + 1)))
+        self.assertEqual(accounts.rows(self.db), [])
+
 
 if __name__ == "__main__":
     unittest.main()
