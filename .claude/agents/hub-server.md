@@ -17,8 +17,9 @@ Tu travailles sur le serveur de **media_hub** : un seul processus Python, **bibl
 | `hub/db.py` | SQLite (WAL, une connexion par fil), tables `items`, `entries`, `progress`, `kv`… ; `SCHEMA_VERSION` |
 | `hub/scan/` | un scanner par type de bibliothèque (`movies`, `shows`, `music`, `books`) ; incrémental (taille + date) ; écriture d'une bibliothèque en **une transaction** (`replace_library`) |
 | `hub/media/` | `probe.py` (ffprobe, `plan`, `ffmpeg_command`), `subs.py` (WebVTT), `images.py` (cache, Pillow facultatif), `books.py` |
-| `hub/server/app.py` | `ThreadingHTTPServer`, routage, authentification, les routes `/api`, `/media`, `/img` (sauf la lecture vidéo) |
+| `hub/server/app.py` | `ThreadingHTTPServer`, routage, authentification, les routes `/api`, `/media`, `/img` (sauf la lecture vidéo et les corrections d'artiste et d'album) |
 | `hub/server/playback.py` | lecture vidéo : plan de lecture, flux ffmpeg (`HUB_MAX_STREAMS`), sous-titres ; routes `/api/play*`, `/media/<id>/file` et `/stream`, `/api/subs` |
+| `hub/server/corrections.py` | corrections d'artiste et d'album par l'administrateur (gardées dans la base, jamais dans la médiathèque), choix de la fiche MusicBrainz, recadrage de la photo d'artiste ; routes `/api/artist/<bibliothèque>/<id>/edit`, `/musicbrainz`, `/photo/crop`, `/img/artist/...`, `/img/wanted/...`, `/api/item/<id>/edit` |
 | `hub/server/jobs.py` | tâches de fond (scan, enrichissement, nettoyage), **une seule à la fois**, dans l'ordre d'arrivée |
 | `hub/enrich.py` | TMDB (séries), MusicBrainz / Wikipédia (fiches artistes, liens ; aucune photo n'est téléchargée) |
 | `hub/playlists.py` | playlists musicales dans la base |
