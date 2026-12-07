@@ -1,3 +1,7 @@
+## 0.56.4 — 2026-12-07
+- Dans « Nouvelle demande », le choix du type se fait entre « Films/Série » et « Artiste » : une seule recherche trouve à la fois les films et les séries.
+- À la télécommande, « Artiste » est maintenant à une seule flèche dans le menu.
+
 ## 0.56.3 — 2026-12-07
 - Sur la page d'un album fait à plusieurs, les noms des artistes se lisent d'un trait : il n'y a plus d'espace en trop avant les virgules, « & » ou « feat. ».
 - Chaque nom mène à la bonne page même quand l'étiquette l'écrit dans un autre ordre, en majuscules ou avec d'autres accents ; un nom qu'on ne retrouve pas dans l'étiquette s'affiche à la suite, après « · ».
