@@ -17,7 +17,7 @@ from tests.rig import MiniHub, call
 from tests.test_server_views import entry, item
 from hub import accounts, config, enrich, missing, people, scan, urls
 from hub.media import images
-from hub.server import app
+from hub.server import app, corrections
 
 ME = accounts.FIRST_ID
 JPEG = b"\xff\xd8\xff\xe0" + b"x" * 20
@@ -608,7 +608,7 @@ class TestArtistPhoto(ArtistCase):
         self.assertEqual((reply.status, reply.json()), (404, {"error": "pas de photo à recadrer"}))
         (self.root / "data" / "artists").mkdir()
         (self.root / "data" / "artists" / "ar1.jpg").write_bytes(JPEG)
-        with mock.patch.object(app, "save_artist_photo") as save:
+        with mock.patch.object(corrections, "save_artist_photo") as save:
             reply = self.post("/api/artist/lib/ar1/photo/crop", {"x": 0, "y": 0.25, "w": 1, "h": 0.5})
         self.assertEqual((reply.status, reply.json()), (200, {"ok": True}))
         self.assertEqual((save.call_args.args[4], save.call_args.args[5]), (JPEG, (0.0, 0.25, 1.0, 0.5)))
