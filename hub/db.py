@@ -213,9 +213,9 @@ def make_id(*parts):
 
 class Database:
     def __init__(self, path):
+        self._local = threading.local()          # en premier : __del__ s'en sert même si la suite échoue
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self._local = threading.local()
         self.write_lock = threading.Lock()
         # Écritures comptées, voir `derived` : « items » à chaque écriture de `items` (scan, enrichissement), « probes » à chaque sonde ffprobe
         # gardée qui change ce qu'on en dérive (set_probe), dont seul dépend ce qui lit les sondes. Seul l'ordre compte, pas le point de départ.
@@ -292,6 +292,8 @@ class Database:
         if conn is not None:
             self._local.conn = None
             conn.close()
+
+    __del__ = close          # une base libérée ferme la connexion du fil qui la libère (les tests en jettent une par test)
 
     def query(self, sql, params=()):
         return self.connection().execute(sql, params).fetchall()

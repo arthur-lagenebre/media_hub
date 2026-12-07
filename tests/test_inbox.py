@@ -285,6 +285,8 @@ class TestSameName(TempCase):
                     names.append(many.receive("alice", "Film.mkv", io.BytesIO(bytes([n]) * 5), 5)["name"])
                 except Exception as e:                                  # noqa: BLE001 : tout échec doit se voir
                     errors.append(e)
+                finally:
+                    self.db.close()          # comme le fil d'une connexion HTTP (Handler.finish)
 
             threads = [threading.Thread(target=run, args=(n,)) for n in range(16)]
             for t in threads:
@@ -393,6 +395,8 @@ class TestLimits(TempCase):
                 outcome[account] = "ok"
             except InboxError as e:
                 outcome[account] = e.status
+            finally:
+                self.db.close()          # comme le fil d'une connexion HTTP (Handler.finish)
 
         threads = [threading.Thread(target=run, args=(a,)) for a in ("alice", "bob")]
         for t in threads:
