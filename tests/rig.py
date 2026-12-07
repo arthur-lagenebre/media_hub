@@ -46,7 +46,8 @@ class MiniHub(app.Hub):
         data.mkdir(exist_ok=True)
         limits = {"inbox": data / "inbox", "inbox_keep_free": 0, "inbox_max_uploads": 2, "request_max": 20}
         self.cfg = types.SimpleNamespace(data=data, libraries=list(libraries), web=root / "web", max_streams=2, ffmpeg="", ffprobe="", tmdb_key="", repo=None, admin="", **{**limits, **cfg})
-        self.cfg.library = lambda ident: next((lib for lib in self.cfg.libraries if lib.id == ident), None)
+        cfg = self.cfg          # pas `self` dans la lambda : sans ce cycle, le hub (et sa base, voir Database.__del__) se libère dans le fil du test
+        cfg.library = lambda ident: next((lib for lib in cfg.libraries if lib.id == ident), None)
         self.images, self.jobs = mock.MagicMock(), mock.MagicMock()
         self.jobs.busy.return_value = self.jobs.blocking.return_value = False
         self.sagas = Sagas(data / "sagas.json")

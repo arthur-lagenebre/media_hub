@@ -98,6 +98,13 @@ class TestClose(TempCase):
         self.db.close()
         self.db.close()
 
+    def test_a_dropped_database_closes_the_connection_of_this_thread(self):
+        db = Database(self.path)
+        conn = db.connection()
+        del db
+        with self.assertRaises(sqlite3.ProgrammingError):
+            conn.execute("SELECT 1")
+
 
 class TestUploadMigration(TempCase):
     def old_base(self):

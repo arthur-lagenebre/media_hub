@@ -134,6 +134,8 @@ class RequestCase(unittest.TestCase):
                 out[i] = call(self.hub, *job)
             except Exception as e:      # un fil qui échoue se voit au rendu, pas dans un fil perdu
                 out[i] = e
+            finally:
+                self.hub.db.close()     # comme le fil d'une connexion HTTP (Handler.finish)
         threads = [threading.Thread(target=run, args=(i, job)) for i, job in enumerate(jobs)]
         for t in threads:
             t.start()
