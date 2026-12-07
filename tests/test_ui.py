@@ -17,6 +17,7 @@ import subprocess
 import tempfile
 import time
 import types
+import unicodedata
 import unittest
 import urllib.parse
 import urllib.request
@@ -7783,6 +7784,48 @@ class TestCollaborationsUi(UiCase):
         remix = fixtures.write_flac(music / "Daft Punk" / "2014 - Remix" / "01 - Remix.flac", "Remix", "Remix", "DP feat. P", 1, 1, year="2014")       # une étiquette qui n'écrit pas les noms en entier
         fixtures.add_tags(remix, ("ALBUMARTISTS", "Daft Punk"), ("ALBUMARTISTS", "Poppy"))
         fixtures.write_flac(music / "Muse" / "2003 - Absolution" / "01 - Time.flac", "Time", "Absolution", "Muse", 1, 1, year="2003")
+        for title, label, names in cls.LABELS:             # à la racine : aucun artiste de dossier ne les compte
+            path = fixtures.write_flac(music / f"2020 - {title}" / "01 - Piste.flac", "Piste", title, label, 1, 1, year="2020")
+            fixtures.add_tags(path, *[("ALBUMARTISTS", n) for n in names])
+
+    # (album, ALBUMARTIST, ALBUMARTISTS) : des étiquettes où retrouver les noms crédités demande du soin.
+    LABELS = (("Ordre", "Beta & Alpha", ["Alpha", "Beta"]),                                     # pas dans l'ordre des crédits
+              ("Mot", "Gammaland feat. Gamma & Delta", ["Gamma", "Delta"]),                    # « Gamma » dans un autre mot
+              ("Prefixe", "Epsilon Zeta & Epsilon", ["Epsilon", "Epsilon Zeta"]),              # un nom qui commence un autre
+              ("Kana", "宇多田ヒカル & Omega", ["ヒカル", "Omega"]),                            # une écriture sans majuscules
+              ("Casse", "SIGMA & ÉTA", ["Sigma", "Eta"]),                                       # majuscules et accents
+              ("Trait", "Kilo-Lima & Mike", ["Kilo", "Mike"]),                                  # « Kilo » dans un nom à trait d'union
+              ("Apostrophe", "Romeo’s & Sierra", ["Romeo", "Sierra"]),                          # « Romeo » dans un nom à apostrophe
+              ("Compose", "Oscar-Papa & Quebec", ["Oscar-Papa", "Quebec"]),                     # un nom crédité à trait d'union, lui
+              ("Hangul", "한 & 할", ["할", "한"]),                                               # deux syllabes de même consonne initiale
+              ("Devanagari", "कमला & Xray", ["कमल", "Xray"]),                                    # « कमल » suivi d'un signe de voyelle : le mot continue
+              ("Grec", "ΟΔΥΣΣΕΑΣ & Yoke", ["Οδυσσέας", "Yoke"]),                                # le sigma final du crédit, en capitale dans l'étiquette
+              ("Turc", "KIRAÇ & Zoom", ["Kıraç", "Zoom"]),                                      # le i sans point du crédit, en capitale dans l'étiquette
+              ("Nfd", unicodedata.normalize("NFD", "Ébène") + " & Nu", ["Ébène", "Nu"]),        # accents écrits à part dans l'étiquette (macOS), pas dans le crédit
+              ("Colle", "Tango-Uniform", ["Tango", "Uniform"]),                                 # deux crédités reliés par un trait d'union, sans espace
+              ("Astral", "\U00020bb7野 & Victor", ["野", "Victor"]),                            # « 野 » après une lettre codée sur deux unités (𠮷)
+              ("Cyrillique", "Ий & Ии", ["Ии", "Ий"]),                                          # deux noms qui ne diffèrent que d'une brève
+              ("Homonymes", "Kirac & Kıraç", ["Kıraç", "Kirac"]),                               # deux artistes que l'interface compare pareil, que le serveur distingue
+              ("Dakuten", "が & Hotel", ["が", "Hotel"]),                         # « が » écrit « か » suivi du dakuten à part
+              ("Jamo", "한 & India", ["한", "India"]),                     # « 한 » écrit en trois lettres coréennes séparées
+              ("Tiret", "Kilo–Lima & Mike", ["Kilo", "Mike"]),                             # « Kilo » dans un nom à tiret typographique
+              ("Apostrophe2", "Romeoʼs & Sierra", ["Romeo", "Sierra"]),                    # « Romeo » dans un nom à apostrophe « ʼ »
+              ("Longueur", "Alpha Beta & Alpha", ["Alpha", "alpha beta"]),                      # le nom long n'est pas écrit à l'identique, le court l'est
+              ("Okina", "TangoʼUniform", ["Tango", "Uniform"]),                            # « ʼ » est une lettre : « TangoʼUniform » est un seul mot
+              ("Nakaguro", "宇多田ヒカル・Omega", ["宇多田ヒカル", "Omega"]),                # le point médian japonais sépare deux noms
+              ("Arabe", "علي، سعيد", ["علي", "سعيد"]),                                       # la virgule arabe
+              ("Maqaf", "אבי־דני", ["אבי", "דני"]),                                         # le trait d'union hébreu
+              ("Emoji", "Sept\U0001f3b5Huit", ["Sept", "Huit"]),                                # un émoji entre deux noms
+              ("Coeur", "Neuf❤️Dix", ["Neuf", "Dix"]),                                 # un émoji suivi de son sélecteur de variante
+              ("Ordinal", "Xª & Bravo", ["X", "Bravo"]),                                         # « ª » est une lettre sans majuscule : « Xª » est un mot
+              ("Exposant", "Ten² & Bravo", ["Ten", "Bravo"]),                                    # « ² » est un chiffre : « Ten² » est un mot
+              ("Insecable", "Alpha Beta & Gamma", ["Alpha Beta", "Gamma"]),                # un espace insécable dans un nom
+              ("Double", "Delta  Epsilon & Gamma", ["Delta Epsilon", "Gamma"]),                 # un double espace dans un nom
+              ("Elision", "Orchestre de l'Opéra & Choeur", ["Opéra", "Choeur"]),                # une élision avant un nom crédité
+              ("TraitGauche", "Kilo-Lima & Mike", ["Lima", "Mike"]),                            # « Lima » à la fin d'un nom à trait d'union
+              ("Philharmonie", "Orchestre Philharmonique et Grand Chœur Symphonique de la Radio Nationale Française & Whisky",
+               ["Orchestre Philharmonique et Grand Chœur Symphonique de la Radio Nationale Française", "Whisky"]),       # un nom plus long qu'un écran de téléphone
+              ("Longue", "Alpha Beta Gamma featuring Delta Epsilon & Zeta Eta Theta Iota Kappa", ["Alpha Beta Gamma", "Delta Epsilon", "Zeta Eta Theta Iota Kappa"]))
 
     def setUp(self):
         super().setUp()
@@ -7852,11 +7895,242 @@ class TestCollaborationsUi(UiCase):
         self.assertEqual(line.inner_text(), "DP feat. P · Daft Punk · Poppy")
         self.assertEqual(line.locator("a.f").all_inner_texts(), ["Daft Punk", "Poppy"])
 
-    def test_an_album_without_credits_keeps_a_single_artist_link(self):
-        self.open("#/i/" + self.item("musique", "Discovery")["id"])
-        line = self.view(".info p.credit a.f.head")
+    # D'un texte à l'autre, en pixels : le cadre d'un lien compterait son retrait.
+    TEXT_BOX = "n => { var r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect(); }"
+
+    def credit_line_on(self, device, viewport, album, prepare=None):
+        """La ligne des artistes de l'album `album`, sur l'appareil `device`, dans une fenêtre neuve ; `prepare(page)` agit sur la fenêtre avant l'ouverture (intercepter une réponse)."""
+        self.use_context(viewport=viewport)
+        self.page.add_init_script(f"localStorage.setItem('hub.device', JSON.stringify('{device}'))")
+        if prepare:
+            prepare(self.page)
+        self.open("#/i/" + album)
+        line = self.view(".info p.credit", has=self.page.locator("a.f"))
         line.wait_for()
-        self.assertEqual(line.all_inner_texts(), ["Daft Punk"])
+        return line
+
+    def assertFlushWithGenres(self):
+        """La ligne des artistes commence là où commencent les genres, au-dessus (son premier nom, ou le texte qui le précède)."""
+        genres = self.view(".info .genres").evaluate(f"p => ({self.TEXT_BOX})(p).left")
+        start = self.view(".info p.credit", has=self.page.locator("a.f")).evaluate(f"p => ({self.TEXT_BOX})(p.firstChild).left")
+        self.assertLess(abs(genres - start), 1)
+
+    DEVICES = (("pc", {"width": 1920, "height": 1080}), ("tablet", {"width": 1024, "height": 768}), ("phone", {"width": 390, "height": 844}))
+
+    def test_the_credit_line_reads_without_gaps_and_flush_with_the_genres_on_every_device(self):
+        for title, text in (("Duo", "Daft Punk & Poppy"), ("Remix", "DP feat. P · Daft Punk · Poppy")):          # Remix : des noms absents de l'étiquette, à la suite après « · »
+            for device, viewport in self.DEVICES:
+                with self.subTest(album=title, device=device):
+                    line = self.credit_line_on(device, viewport, self.item("musique", title)["id"])
+                    self.assertEqual(line.inner_text(), text)
+                    gaps = line.evaluate(f"""p => {{ var box = {self.TEXT_BOX}, out = [];
+                        p.querySelectorAll('a.f').forEach(a => {{ if (a.nextSibling && a.nextSibling.nodeType === 3) out.push(box(a.nextSibling).left - box(a).right); }});
+                        return out; }}""")
+                    self.assertEqual(len(gaps), 1)                               # « Daft Punk » est suivi de « & » ou de « · » ; « Poppy » finit la ligne
+                    self.assertLess(abs(gaps[0]), 1)                             # rien entre le nom et ce qui le suit
+                    self.assertFlushWithGenres()
+
+    def credit_parts(self, title, prepare=None):
+        """[(texte ou lien, ce qu'il dit)] de la ligne des artistes de l'album `title`, dans l'ordre ; chaque lien porte l'identifiant de la fiche où il mène."""
+        line = self.credit_line_on("pc", dict(self.DEVICES)["pc"], self.item("musique", title)["id"], prepare)
+        return line.evaluate("p => [...p.childNodes].map(n => n.nodeType === 3 ? ['texte', n.textContent] : ['lien', n.textContent, n.getAttribute('href').split('/').pop()])")
+
+    def ids(self, title):
+        """{nom crédité: identifiant de sa fiche} de l'album `title`, d'après le serveur."""
+        return {c["name"]: c["id"] for c in self.item("musique", title)["credits"]}
+
+    def test_names_written_in_another_order_than_the_credits_are_each_linked_in_place(self):
+        ids = self.ids("Ordre")
+        self.assertEqual(self.credit_parts("Ordre"), [["lien", "Beta", ids["Beta"]], ["texte", " & "], ["lien", "Alpha", ids["Alpha"]]])          # ni nom en double, ni « · » à la fin
+
+    def test_a_name_is_linked_where_it_is_a_whole_word_only(self):
+        ids = self.ids("Mot")
+        self.assertEqual(self.credit_parts("Mot"), [["texte", "Gammaland feat. "], ["lien", "Gamma", ids["Gamma"]], ["texte", " & "], ["lien", "Delta", ids["Delta"]]])
+
+    def test_a_name_that_begins_another_does_not_take_its_place(self):
+        ids = self.ids("Prefixe")
+        self.assertEqual(self.credit_parts("Prefixe"), [["lien", "Epsilon Zeta", ids["Epsilon Zeta"]], ["texte", " & "], ["lien", "Epsilon", ids["Epsilon"]]])
+
+    def test_a_name_inside_a_word_of_a_script_without_capitals_is_not_linked_there(self):
+        # Sous Chromium, qui connaît \p{L} ; une vieille télé qui ne le connaît pas donne la même ligne (test_an_old_tv_without_unicode_classes_draws_every_credit_line_like_chromium).
+        ids = self.ids("Kana")
+        self.assertEqual(self.credit_parts("Kana"), [["texte", "宇多田ヒカル & "], ["lien", "Omega", ids["Omega"]], ["texte", " · "], ["lien", "ヒカル", ids["ヒカル"]]])
+
+    def test_a_label_in_capitals_or_with_accents_keeps_its_text_and_links_each_name(self):
+        ids = self.ids("Casse")
+        self.assertEqual(self.credit_parts("Casse"), [["lien", "SIGMA", ids["Sigma"]], ["texte", " & "], ["lien", "ÉTA", ids["Eta"]]])          # le texte de l'étiquette, tel quel
+
+    def test_a_name_inside_a_word_joined_by_a_hyphen_or_an_apostrophe_is_not_linked_there(self):
+        for title, word, name, other in (("Trait", "Kilo-Lima", "Kilo", "Mike"), ("Apostrophe", "Romeo’s", "Romeo", "Sierra"),
+                                         ("Tiret", "Kilo–Lima", "Kilo", "Mike"), ("Apostrophe2", "Romeoʼs", "Romeo", "Sierra")):
+            with self.subTest(album=title):
+                ids = self.ids(title)
+                self.assertEqual(self.credit_parts(title), [["texte", word + " & "], ["lien", other, ids[other]], ["texte", " · "], ["lien", name, ids[name]]])
+
+    def test_a_name_followed_by_a_vowel_sign_is_inside_a_word(self):
+        ids = self.ids("Devanagari")
+        self.assertEqual(self.credit_parts("Devanagari"), [["texte", "कमला & "], ["lien", "Xray", ids["Xray"]], ["texte", " · "], ["lien", "कमल", ids["कमल"]]])
+
+    def test_a_label_in_capitals_finds_a_greek_final_sigma_or_a_turkish_dotless_i(self):
+        for title, label, name, other in (("Grec", "ΟΔΥΣΣΕΑΣ", "Οδυσσέας", "Yoke"), ("Turc", "KIRAÇ", "Kıraç", "Zoom")):
+            with self.subTest(album=title):
+                ids = self.ids(title)
+                self.assertEqual(self.credit_parts(title), [["lien", label, ids[name]], ["texte", " & "], ["lien", other, ids[other]]])          # le texte de l'étiquette, tel quel
+
+    def test_a_label_whose_accents_are_written_apart_links_its_names(self):
+        ids, label = self.ids("Nfd"), unicodedata.normalize("NFD", "Ébène")
+        self.assertEqual(self.credit_parts("Nfd"), [["lien", label, ids["Ébène"]], ["texte", " & "], ["lien", "Nu", ids["Nu"]]])          # le texte de l'étiquette, accents à part compris
+
+    def test_two_credited_names_joined_by_a_hyphen_are_both_linked(self):
+        ids = self.ids("Colle")
+        self.assertEqual(self.credit_parts("Colle"), [["lien", "Tango", ids["Tango"]], ["texte", "-"], ["lien", "Uniform", ids["Uniform"]]])
+
+    def test_a_letter_outside_the_basic_plane_belongs_to_the_word(self):
+        ids = self.ids("Astral")
+        self.assertEqual(self.credit_parts("Astral"), [["texte", "\U00020bb7野 & "], ["lien", "Victor", ids["Victor"]], ["texte", " · "], ["lien", "野", ids["野"]]])
+
+    def test_cyrillic_names_differing_by_a_breve_are_each_linked(self):
+        ids = self.ids("Cyrillique")
+        self.assertEqual(ids["Ий"], ids["Ии"])                                   # le serveur en fait un seul artiste : aucun lien ne peut mener à la mauvaise fiche
+        self.assertEqual(self.credit_parts("Cyrillique"), [["lien", "Ий", ids["Ий"]], ["texte", " & "], ["lien", "Ии", ids["Ии"]]])
+        keys = self.view(".info p.credit a.f").evaluate_all("els => els.map(a => a.getAttribute('data-key'))")
+        self.assertEqual(sorted(keys), sorted([f"credit-{ids['Ий']}", f"credit-{ids['Ий']}-2"]))          # le repère suit l'artiste ; un second lien vers la même fiche a le sien
+
+    def test_two_names_that_compare_alike_each_link_to_their_own_sheet(self):
+        ids = self.ids("Homonymes")
+        self.assertNotEqual(ids["Kirac"], ids["Kıraç"])
+        self.assertEqual(self.credit_parts("Homonymes"), [["lien", "Kirac", ids["Kirac"]], ["texte", " & "], ["lien", "Kıraç", ids["Kıraç"]]])        # le nom écrit à l'identique l'emporte
+
+    def test_a_longer_name_keeps_its_place_even_when_only_a_shorter_one_is_written_identically(self):
+        ids = self.ids("Longueur")
+        self.assertEqual(self.credit_parts("Longueur"), [["lien", "Alpha Beta", ids["alpha beta"]], ["texte", " & "], ["lien", "Alpha", ids["Alpha"]]])
+
+    def test_a_modifier_apostrophe_is_a_letter_not_a_link_between_two_names(self):
+        ids = self.ids("Okina")
+        self.assertEqual(self.credit_parts("Okina"), [["texte", "TangoʼUniform"], ["texte", " · "], ["lien", "Tango", ids["Tango"]], ["texte", " · "], ["lien", "Uniform", ids["Uniform"]]])
+
+    # Une vieille télé sans \p{L} ni \p{M} : le constructeur RegExp refuse le drapeau « u », avant que l'interface se charge.
+    WITHOUT_UNICODE = """(() => { var R = window.RegExp;
+        window.RegExp = function (source, flags) { if (flags && flags.indexOf('u') >= 0) throw new SyntaxError('u'); return R(source, flags); };
+        window.RegExp.prototype = R.prototype; })()"""
+
+    def every_credit_line(self, titles, without_unicode):
+        """{album: ce que dit sa ligne des artistes (voir credit_parts)}, dans une seule fenêtre de navigateur, avec ou sans \\p{L} ni \\p{M}."""
+        self.use_context(viewport=dict(self.DEVICES)["pc"])
+        if without_unicode:
+            self.page.add_init_script(self.WITHOUT_UNICODE)
+        out = {}
+        for title in titles:
+            hash = "#/i/" + self.item("musique", title)["id"]
+            self.open(hash)
+            self.shown(hash)
+            line = self.view(".info p.credit", has=self.page.locator("a.f"))
+            line.wait_for()
+            out[title] = line.evaluate("p => [...p.childNodes].map(n => n.nodeType === 3 ? ['texte', n.textContent] : ['lien', n.textContent, n.getAttribute('href').split('/').pop()])")
+        if without_unicode:
+            self.assertFalse(self.page.evaluate("(() => { try { new RegExp('a', 'u'); return true; } catch (e) { return false; } })()"))       # la règle de secours a bien servi
+        return out
+
+    def test_an_old_tv_without_unicode_classes_draws_every_credit_line_like_chromium(self):
+        titles = ["Duo", "Remix"] + [title for title, _, _ in self.LABELS]
+        expected, fallback = self.every_credit_line(titles, False), self.every_credit_line(titles, True)          # deux fenêtres en tout, pas deux par album
+        for title in titles:
+            with self.subTest(album=title):
+                self.assertEqual(fallback[title], expected[title])
+
+    def test_separators_of_other_scripts_and_an_emoji_part_two_names(self):
+        for title, first, sep, second in (("Nakaguro", "宇多田ヒカル", "・", "Omega"), ("Arabe", "علي", "، ", "سعيد"), ("Maqaf", "אבי", "־", "דני"), ("Emoji", "Sept", "\U0001f3b5", "Huit"),
+                                          ("Coeur", "Neuf", "❤️", "Dix")):
+            with self.subTest(album=title):
+                ids = self.ids(title)
+                self.assertEqual(self.credit_parts(title), [["lien", first, ids[first]], ["texte", sep], ["lien", second, ids[second]]])
+
+    def test_a_no_break_or_double_space_inside_a_name_still_finds_it(self):
+        for title, label, name in (("Insecable", "Alpha Beta", "Alpha Beta"), ("Double", "Delta  Epsilon", "Delta Epsilon")):
+            with self.subTest(album=title):
+                ids = self.ids(title)
+                self.assertEqual(self.credit_parts(title), [["lien", label, ids[name]], ["texte", " & "], ["lien", "Gamma", ids["Gamma"]]])          # le texte de l'étiquette, tel quel
+
+    def test_an_elision_before_a_name_does_not_hide_it_but_a_hyphen_does(self):
+        ids = self.ids("Elision")
+        self.assertEqual(self.credit_parts("Elision"), [["texte", "Orchestre de l'"], ["lien", "Opéra", ids["Opéra"]], ["texte", " & "], ["lien", "Choeur", ids["Choeur"]]])
+        ids = self.ids("TraitGauche")
+        self.assertEqual(self.credit_parts("TraitGauche"), [["texte", "Kilo-Lima & "], ["lien", "Mike", ids["Mike"]], ["texte", " · "], ["lien", "Lima", ids["Lima"]]])          # « Lima » n'est pas lié dans « Kilo-Lima »
+
+    def test_a_mark_or_a_letter_written_apart_in_kana_or_hangul_links_its_name(self):
+        for title, label, name, other in (("Dakuten", "が", "が", "Hotel"), ("Jamo", "한", "한", "India")):
+            with self.subTest(album=title):
+                ids = self.ids(title)
+                self.assertEqual(self.credit_parts(title), [["lien", label, ids[name]], ["texte", " & "], ["lien", other, ids[other]]])
+
+    def test_on_a_phone_a_credited_name_longer_than_the_screen_wraps_inside_the_line(self):
+        line = self.credit_line_on("phone", dict(self.DEVICES)["phone"], self.item("musique", "Philharmonie")["id"])
+        self.assertTrue(line.evaluate("p => p.scrollWidth <= p.clientWidth + 1"))                                                # rien ne dépasse de la ligne
+        self.assertTrue(line.locator("a.f").evaluate_all("els => els.every(a => [...a.getClientRects()].every(b => b.right <= innerWidth + 1))"))
+        self.assertGreater(line.locator("a.f").first.evaluate("a => a.getClientRects().length > 1 ? 2 : Math.round(a.getBoundingClientRect().height / parseFloat(getComputedStyle(a).lineHeight))"), 1)       # le nom se replie
+
+    def test_a_credited_name_with_a_hyphen_is_linked_whole(self):
+        ids = self.ids("Compose")
+        self.assertEqual(self.credit_parts("Compose"), [["lien", "Oscar-Papa", ids["Oscar-Papa"]], ["texte", " & "], ["lien", "Quebec", ids["Quebec"]]])
+
+    def test_korean_names_sharing_a_first_consonant_each_lead_to_their_own_sheet(self):
+        ids = self.ids("Hangul")
+        self.assertEqual(self.credit_parts("Hangul"), [["lien", "한", ids["한"]], ["texte", " & "], ["lien", "할", ids["할"]]])
+
+    def test_an_empty_credited_name_is_left_out_and_the_page_does_not_hang(self):
+        duo = self.duo["id"]
+
+        def without_a_name(route):
+            body = route.fetch().json()
+            body["credits"][:0] = [{"name": "", "id": "deadbeef"}, {"name": " ", "id": "deadbee5"}]          # le scan n'en écrit jamais (noms vides ou blancs écartés) : on les ajoute à la réponse
+            route.fulfill(json=body)
+
+        served = []
+        self.assertEqual(self.credit_parts("Duo", lambda page: page.route(f"**/api/item/{duo}", lambda route: (served.append(1), without_a_name(route)))),
+                         [["lien", "Daft Punk", self.dp], ["texte", " & "], ["lien", "Poppy", self.poppy]])
+        self.assertTrue(served)                                                  # la page a bien reçu le nom vide
+
+    def test_on_a_phone_a_wrapped_credit_line_keeps_even_line_spacing_and_large_targets(self):
+        line = self.credit_line_on("phone", dict(self.DEVICES)["phone"], self.item("musique", "Longue")["id"])
+        tops = line.evaluate("""p => { var w = document.createTreeWalker(p, NodeFilter.SHOW_TEXT), out = new Set(), n;           // le haut du texte de chaque ligne, sans les cadres des liens
+            while ((n = w.nextNode())) { var r = document.createRange(); r.selectNodeContents(n); [...r.getClientRects()].forEach(b => out.add(Math.round(b.top))); }
+            return [...out].sort((a, b) => a - b); }""")
+        self.assertGreaterEqual(len(tops), 3)                                   # la ligne se replie bien sur un téléphone
+        steps = [b - a for a, b in zip(tops, tops[1:])]
+        self.assertLess(max(steps) - min(steps), 2, tops)                        # un nom ne grandit pas la ligne qui le porte
+        self.assertTrue(line.locator("a.f").evaluate_all("els => els.every(a => [...a.getClientRects()].every(b => b.height >= 28))"))        # une cible tactile assez grande
+
+    def test_credits_without_a_usable_name_keep_the_single_artist_link(self):
+        duo = self.duo["id"]
+
+        def blank_credits(route):
+            body = route.fetch().json()
+            body["credits"] = [{"name": " ", "id": "deadbeef"}, {"name": "", "id": "deadbee5"}]          # le serveur n'en envoie jamais : on les met dans la réponse
+            route.fulfill(json=body)
+
+        line = self.credit_line_on("pc", dict(self.DEVICES)["pc"], duo, lambda page: page.route(f"**/api/item/{duo}", blank_credits))
+        self.assertEqual(line.locator("a.f").evaluate_all("els => els.map(a => [a.textContent, a.getAttribute('href').split('/').pop(), a.getAttribute('data-key')])"),
+                         [["Daft Punk & Poppy", self.dp, f"credit-{self.dp}"]])          # l'artiste principal, comme un album d'un seul artiste
+
+    def test_on_a_tv_the_focus_comes_back_to_the_single_artist_link(self):
+        self.page.add_init_script("localStorage.setItem('hub.device', JSON.stringify('tv'))")
+        album = self.item("musique", "Discovery")
+        self.open("#/i/" + album["id"])
+        link = self.view(".info p.credit a.f")
+        link.wait_for()
+        link.focus()
+        self.page.keyboard.press("Enter")
+        self.page.wait_for_url(f"**#/artist/musique/{album['artist_id']}")
+        self.page.keyboard.press("Escape")
+        self.page.wait_for_function("k => document.activeElement && document.activeElement.getAttribute('data-key') === k", arg=f"credit-{album['artist_id']}")
+
+    def test_an_album_without_credits_keeps_a_single_artist_link_that_reacts_like_the_credited_names(self):
+        line = self.credit_line_on("pc", {"width": 1920, "height": 1080}, self.item("musique", "Discovery")["id"])
+        link = line.locator("a.f")
+        self.assertEqual(link.all_inner_texts(), ["Daft Punk"])
+        link.hover()
+        self.assertIn("underline", link.evaluate("a => getComputedStyle(a).textDecorationLine"))      # comme un nom crédité ou un réalisateur
+        self.assertFlushWithGenres()
 
 
 class TestArtistsView(UiCase):

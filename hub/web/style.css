@@ -246,7 +246,6 @@ img.spoiler { filter: blur(0.9rem); }
 .trk .du { color: var(--mute); font-variant-numeric: tabular-nums; margin-left: 1rem; }
 .trk.now { color: var(--accent); background: var(--s2); font-weight: 700; }
 .grp .head { color: inherit; }
-.info .credit .head { margin-left: -0.6rem; color: var(--mute); }
 .info .synopsis .src { color: var(--mute); white-space: nowrap; }
 .artist .muted { color: var(--mute); }
 .cast ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; }

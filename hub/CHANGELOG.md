@@ -1,3 +1,8 @@
+## 0.56.3 — 2026-12-07
+- Sur la page d'un album fait à plusieurs, les noms des artistes se lisent d'un trait : il n'y a plus d'espace en trop avant les virgules, « & » ou « feat. ».
+- Chaque nom mène à la bonne page même quand l'étiquette l'écrit dans un autre ordre, en majuscules ou avec d'autres accents ; un nom qu'on ne retrouve pas dans l'étiquette s'affiche à la suite, après « · ».
+- Sur la télé, en revenant de la page d'un artiste, la sélection retrouve son nom sur la page de l'album.
+
 ## 0.56.2 — 2026-12-06
 - Corrections internes.
 

@@ -959,28 +959,170 @@
       line.appendChild(document.createTextNode(around[1] || ''));
       return line;
     }
-    // L'artiste d'un album en collaboration : le texte d'ALBUMARTIST tel quel (« A & B »), chaque nom crédité qu'on y trouve devenu le lien de sa fiche. Un nom que le texte ne contient pas suit, à part.
-    function creditedLine(d) {
-      var line = h('p', { class: 'credit' }), text = d.artist, at = 0, rest = [];
-      d.credits.forEach(function (c) {
-        var link = h('a', { class: 'f head', href: '#/artist/' + d.library.id + '/' + c.id, 'data-key': 'credit-' + c.id }, c.name);
-        var found = text.indexOf(c.name, at);
-        if (found < 0) { rest.push(link); return; }
-        if (found > at) line.appendChild(document.createTextNode(text.slice(at, found)));
-        line.appendChild(link);
-        at = found + c.name.length;
+    // Une lettre, de toute écriture, ou un chiffre : collé à un nom, il en fait un autre mot (« Poppy » dans « Poppyland », « ヒカル » dans « 宇多田ヒカル »).
+    // Un signe combinant (\p{M} : voyelle du devanagari ou du thaï, accent écrit à part) fait partie du mot, comme la lettre qu'il suit.
+    var LETTER = (function () { try { return new RegExp('[\\p{L}\\p{M}\\p{N}]', 'u'); } catch (e) { return null; } })();
+    function accent(ch) { var code = ch.charCodeAt(0); return ch.length === 1 && code >= 0x300 && code <= 0x36f; }        // un accent écrit à part (U+0300 à U+036F)
+    // `ch` : un élément comparé, parfois une lettre et ce qui s'y attache ; seul son premier caractère dit ce qu'il est (« ❤️ », un émoji et son sélecteur de variante, n'est pas une lettre).
+    function wordChar(ch) {
+      if (!ch) return false;
+      var first = chars(ch)[0];
+      return LETTER ? LETTER.test(first) : letterWithoutUnicode(first);
+    }
+    // Les vieux navigateurs de télé n'ont pas \p{L} : une lettre y est ce qui a une majuscule et une minuscule, un chiffre, une lettre modificative ou un accent (U+02B0 à U+036F),
+    // ou tout caractère d'une autre écriture (à partir du grec, U+0370) qui n'est ni ponctuation ni symbole. Mêmes lignes qu'avec \p{L} sur tous les albums d'essai.
+    // Ce qui n'est pas une lettre, à partir du grec : ponctuations grecque, hébraïque, arabe et indienne, ponctuations, symboles et flèches, signes CJK, point médian japonais, pleine chasse, émojis et symboles hors du plan de base.
+    var NOT_LETTERS = [[0x37e, 0x37e], [0x387, 0x387], [0x55a, 0x55f], [0x589, 0x58a], [0x5be, 0x5be], [0x5c0, 0x5c0], [0x5c3, 0x5c3], [0x5c6, 0x5c6], [0x5f3, 0x5f4],
+                       [0x60c, 0x60d], [0x61b, 0x61f], [0x66a, 0x66d], [0x6d4, 0x6d4], [0x964, 0x965], [0x970, 0x970], [0x2000, 0x2bff], [0x3000, 0x303f], [0x30a0, 0x30a0], [0x30fb, 0x30fb],
+                       [0xfe10, 0xfe1f], [0xfe30, 0xfe6f], [0xff00, 0xff0f], [0xff1a, 0xff20], [0xff3b, 0xff40], [0xff5b, 0xff65], [0x1f000, 0x1faff]];
+    // Le point de code d'un caractère (voir chars : un caractère hors du plan de base en occupe deux unités).
+    function codePoint(ch) { var hi = ch.charCodeAt(0); return ch.length === 2 ? (hi - 0xd800) * 0x400 + (ch.charCodeAt(1) - 0xdc00) + 0x10000 : hi; }
+    // Avant le grec, les lettres et chiffres latins sans majuscule : ordinaux « ª º », exposants « ² ³ ¹ », fractions « ¼ ½ ¾ », et quelques lettres de l'alphabet phonétique et africaines.
+    var LATIN_UNCASED = [[0xaa, 0xaa], [0xb2, 0xb3], [0xb9, 0xba], [0xbc, 0xbe], [0x1bb, 0x1bb], [0x1c0, 0x1c3], [0x294, 0x294]];
+    function letterWithoutUnicode(ch) {
+      var code = codePoint(ch);
+      if (ch.toLowerCase() !== ch.toUpperCase() || (ch >= '0' && ch <= '9') || (code >= 0x2b0 && code <= 0x36f)) return true;
+      if (LATIN_UNCASED.some(function (r) { return code >= r[0] && code <= r[1]; })) return true;
+      return code >= 0x370 && !NOT_LETTERS.some(function (r) { return code >= r[0] && code <= r[1]; });
+    }
+    function accentsOnly(s) { for (var i = 0; i < s.length; i++) if (!accent(s.charAt(i))) return false; return true; }
+    // Ce qui s'écrit à part mais appartient à la lettre d'avant : un signe combinant (accent, dakuten « ゛ », voyelle du devanagari) ou une voyelle et une finale coréennes en lettres séparées (U+1160 à U+11FF).
+    var MARK = (function () { try { return new RegExp('\\p{M}', 'u'); } catch (e) { return null; } })();
+    // Sans \p{M} : les accents, le dakuten et le handakuten (U+3099, U+309A), et les signes des écritures de l'Inde (U+0900 à U+0DFF hors lettres : voyelles, virama, anusvara).
+    var INDIC_MARKS = [[0x900, 0x903], [0x93a, 0x94f], [0x951, 0x957], [0x962, 0x963], [0x981, 0x983], [0x9bc, 0x9d7], [0x9e2, 0x9e3], [0xa01, 0xa03], [0xa3c, 0xa51], [0xa70, 0xa71], [0xa81, 0xa83], [0xabc, 0xacd], [0xb01, 0xb03], [0xb3c, 0xb57], [0xb82, 0xb82], [0xbbe, 0xbcd], [0xc00, 0xc04], [0xc3e, 0xc56], [0xc81, 0xc83], [0xcbc, 0xcd6], [0xd00, 0xd03], [0xd3b, 0xd57], [0xd81, 0xd83], [0xdca, 0xddf]];
+    function markWithoutUnicode(ch) {
+      var code = ch.charCodeAt(0);
+      return accent(ch) || code === 0x3099 || code === 0x309a || (code >= 0xfe00 && code <= 0xfe0f) || INDIC_MARKS.some(function (r) { return code >= r[0] && code <= r[1]; });          // FE00 à FE0F : sélecteurs de variante (« ❤️ »)
+    }
+    function attached(ch) { var code = ch.charCodeAt(0); return ch.length === 1 && ((MARK ? MARK.test(ch) : markWithoutUnicode(ch)) || (code >= 0x1160 && code <= 0x11ff)); }
+    // Les caractères d'un texte, un par lettre : « 𠮷 », codé sur deux unités, en est un seul (Array.from manque aux vieux navigateurs de télé).
+    function chars(text) {
+      var out = [];
+      for (var i = 0; i < text.length; i++) {
+        var code = text.charCodeAt(i);
+        if (code >= 0xd800 && code <= 0xdbff && i + 1 < text.length) { out.push(text.substr(i, 2)); i++; }
+        else out.push(text.charAt(i));
+      }
+      return out;
+    }
+    // Les minuscules qui dépendent de leur place ou de la langue, ramenées à une seule : le sigma final « ς » (une capitale « Σ » donne toujours « σ ») et le i turc sans point « ı » (« I » donne « i »).
+    function lowered(ch) { return ch === 'ς' ? 'σ' : ch === 'ı' ? 'i' : ch; }
+    // Une lettre et ce qui s'y attache (`raw`), recomposés (NFC) puis comparés sans casse ni accent latin ou grec : « É » d'un seul caractère et « E » suivi de son accent à part donnent « e » ;
+    // « か » suivi du dakuten à part donne « が », trois lettres coréennes séparées donnent leur syllabe. Une syllabe coréenne ou un kana gardent ce qui les distingue (« 한 » n'est pas « 할 », « が » n'est pas « か »).
+    // Les lettres cyrilliques à signe (« Й », « Ё ») se comparent à leur lettre de base, comme les latines : le serveur les confond aussi (même identifiant d'artiste pour « Ий » et « Ии »), aucun lien ne mène donc à une autre fiche.
+    function letterKey(raw) {
+      if (/^\s+$/.test(raw)) return ' ';          // tout espace (insécable, fin, idéographique) se compare comme un espace ordinaire
+      var nfc = raw.normalize ? raw.normalize('NFC') : raw, base = nfc;
+      if (chars(nfc).length === 1) {
+        var parts = nfc.normalize ? nfc.normalize('NFD') : nfc;
+        if (accentsOnly(parts.slice(1))) base = parts.charAt(0);
+      }
+      var low = base.toLowerCase();
+      return lowered(base.length === 1 ? low.charAt(0) : low);
+    }
+    // Le texte tel qu'on le compare : [{k, from, to}], une lettre par élément (ce qui s'y attache compris), avec sa place dans le texte montré (de `from` à `to`). Plusieurs espaces de suite n'en font qu'un.
+    function compared(text) {
+      var out = [], at = 0;
+      chars(text).forEach(function (ch) {
+        var last = out[out.length - 1];
+        if (last && attached(ch)) { last.raw += ch; last.to += ch.length; }
+        else out.push({ raw: ch, from: at, to: at + ch.length });
+        at += ch.length;
       });
-      if (at < text.length) line.appendChild(document.createTextNode(text.slice(at)));
-      rest.forEach(function (link) { line.appendChild(document.createTextNode(' · ')); line.appendChild(link); });
+      var merged = [];
+      out.forEach(function (x) {
+        x.k = letterKey(x.raw);
+        var last = merged[merged.length - 1];
+        if (last && last.k === ' ' && x.k === ' ') last.to = x.to;
+        else merged.push(x);
+      });
+      return merged;
+    }
+    // Vrai si le nom `name` ([lettre comparée]) commence à la lettre `s` de `u` (voir compared) et y est un mot entier.
+    function wordAt(u, s, name) {
+      if (s < 0 || s + name.length > u.length) return false;
+      for (var j = 0; j < name.length; j++) if (u[s + j].k !== name[j]) return false;
+      return !(u[s - 1] && wordChar(u[s - 1].k)) && !(u[s + name.length] && wordChar(u[s + name.length].k));
+    }
+    // Ce qui prolonge le mot au bord d'un nom, à la lettre `i` de `u`, du côté `step` (-1 : avant, 1 : après) : une lettre, ou un trait d'union suivi d'une lettre (« Kilo » dans « Kilo-Lima », « Lima » dans « Kilo-Lima »),
+    // ou, après le nom seulement, une apostrophe suivie d'une lettre (« Romeo » dans « Romeo’s »). Avant le nom, l'apostrophe est une élision : « Opéra » est un mot dans « de l'Opéra ».
+    // Sauf quand de l'autre côté se trouve un autre nom crédité (`names`) : « Tango-Uniform », crédité Tango et Uniform, relie deux noms.
+    var HYPHENS = "-‐‑–", APOSTROPHES = "'’";          // traits d'union (simple, typographique, insécable, demi-cadratin) ; apostrophes droite et typographique (« ʼ » est une lettre : voir wordChar)
+    function joined(u, i, step, names) {
+      var x = u[i], next = u[i + step];
+      if (!x) return false;
+      if (wordChar(x.k)) return true;
+      var joiner = HYPHENS.indexOf(x.k) >= 0 || (step > 0 && APOSTROPHES.indexOf(x.k) >= 0);
+      if (!joiner || !next || !wordChar(next.k)) return false;
+      return !names.some(function (name) { return wordAt(u, step > 0 ? i + 1 : i - name.length, name); });
+    }
+    // La même écriture : comparées recomposées (NFC), pour qu'un accent écrit à part ne compte pas.
+    function written(s) { return s.normalize ? s.normalize('NFC') : s; }
+    // La première lettre de `u` (voir compared, sur `text`) où le nom `x` ({name, key}) commence, en mot entier, sans chevaucher un nom déjà placé (`taken` : [{at, end}], en lettres) ; -1 sinon.
+    // `exact` : seulement là où le texte l'écrit à l'identique (« Kirac » sur « Kirac », pas sur « Kıraç »).
+    function nameAt(text, u, x, taken, names, exact) {
+      var name = x.key;
+      for (var s = 0; s + name.length <= u.length; s++) {
+        var e = s + name.length, same = true;
+        for (var j = 0; same && j < name.length; j++) same = u[s + j].k === name[j];
+        same = same && (!exact || written(text.slice(u[s].from, u[e - 1].to)) === written(x.name));
+        if (same && !joined(u, s - 1, -1, names) && !joined(u, e, 1, names) && taken.every(function (t) { return e <= t.at || s >= t.end; })) return s;
+      }
+      return -1;
+    }
+    // L'artiste d'un album en collaboration : le texte d'ALBUMARTIST tel quel (« A & B »), chaque nom crédité qu'on y trouve, où qu'il soit et quelles que soient sa casse et ses accents, devenu le lien de sa fiche. Un nom que le texte ne contient pas suit, à part, après « · ».
+    // Les plus longs se placent d'abord : « Epsilon » ne prend pas le début d'« Epsilon Zeta », même écrit autrement. Entre noms de même longueur, chacun cherche d'abord sa place écrite à l'identique,
+    // puis à la casse et aux accents près : de deux artistes qu'on compare pareil (« Kirac », « Kıraç »), chacun garde son nom. Un nom vide ou blanc ne mène nulle part : il est laissé de côté.
+    // Les liens sont des « who », comme les réalisateurs : sans retrait, rien ne sépare un nom de « , » ou « & ».
+    function creditedLine(d) {
+      var line = h('p', { class: 'credit' }), text = d.artist, u = compared(text), placed = [], rest = [], pos = 0;
+      var named = [];
+      d.credits.forEach(function (c, i) {
+        var name = String(c.name || '').trim();
+        if (name) named.push({ c: c, i: i, name: name, key: compared(name).map(function (x) { return x.k; }) });
+      });
+      var names = named.map(function (x) { return x.key; });
+      named.sort(function (a, b) { return b.key.length - a.key.length || a.i - b.i; });
+      var spot = {}, groups = [];          // spot : i -> la lettre où le nom se place ; groups : les noms par longueur, du plus long au plus court
+      named.forEach(function (x) {
+        var last = groups[groups.length - 1];
+        if (last && last[0].key.length === x.key.length) last.push(x);
+        else groups.push([x]);
+      });
+      groups.forEach(function (group) {
+        [true, false].forEach(function (exact) {
+          group.forEach(function (x) {
+            if (x.i in spot) return;
+            var s = nameAt(text, u, x, placed, names, exact);
+            if (s >= 0) { spot[x.i] = s; placed.push({ at: s, end: s + x.key.length, x: x }); }
+          });
+        });
+      });
+      // Le repère de chaque lien suit l'artiste (« credit-<id> »), que le focus retrouve au retour même si les crédits ont changé d'ordre ; un second lien vers la même fiche a le sien (« credit-<id>-2 »).
+      var seen = {}, keys = {};
+      d.credits.forEach(function (c, i) { seen[c.id] = (seen[c.id] || 0) + 1; keys[i] = 'credit-' + c.id + (seen[c.id] > 1 ? '-' + seen[c.id] : ''); });
+      function link(x, label) { return h('a', { class: 'f who', href: '#/artist/' + d.library.id + '/' + x.c.id, 'data-key': keys[x.i] }, label); }
+      named.forEach(function (x) { if (!(x.i in spot)) rest.push({ i: x.i, link: link(x, x.name) }); });
+      placed.forEach(function (p) { p.from = u[p.at].from; p.to = u[p.end - 1].to; p.link = link(p.x, text.slice(p.from, p.to)); });          // le nom tel que l'étiquette l'écrit
+      placed.sort(function (a, b) { return a.at - b.at; });          // dans l'ordre du texte, quel que soit celui des crédits
+      placed.forEach(function (p) {
+        if (p.from > pos) line.appendChild(document.createTextNode(text.slice(pos, p.from)));
+        line.appendChild(p.link);
+        pos = p.to;
+      });
+      if (pos < text.length) line.appendChild(document.createTextNode(text.slice(pos)));
+      rest.sort(function (a, b) { return a.i - b.i; });              // à part, dans l'ordre des crédits
+      rest.forEach(function (r) { line.appendChild(document.createTextNode(' · ')); line.appendChild(r.link); });
       return line;
     }
-    // Les lignes « De », « Par » et l'artiste d'un album, sous les genres.
+    // Les lignes « De », « Par » et l'artiste d'un album, sous les genres. L'artiste seul est un « who », comme les noms d'une collaboration.
     function credits(d) {
       var out = [];
       if (d.directors && d.directors.length) out.push(directedBy(d));
       if (d.authors && d.authors.length) out.push(h('p', { class: 'credit' }, H.t('Par {names}', { names: d.authors.join(', ') })));
-      if (d.type === 'album' && d.artist && d.credits) out.push(creditedLine(d));
-      else if (d.type === 'album' && d.artist && d.artist_id) out.push(h('p', { class: 'credit' }, h('a', { class: 'f head', href: '#/artist/' + d.library.id + '/' + d.artist_id }, d.artist)));
+      var named = (d.credits || []).some(function (c) { return String(c.name || '').trim(); });          // sans un seul nom crédité utilisable, l'album garde le lien de son artiste
+      if (d.type === 'album' && d.artist && named) out.push(creditedLine(d));
+      else if (d.type === 'album' && d.artist && d.artist_id) out.push(h('p', { class: 'credit' }, h('a', { class: 'f who', href: '#/artist/' + d.library.id + '/' + d.artist_id, 'data-key': 'credit-' + d.artist_id }, d.artist)));          // le même repère qu'un nom crédité : le focus le retrouve au retour
       return out;
     }
     function doubtNote(d) {
