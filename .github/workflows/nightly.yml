@@ -111,7 +111,7 @@ jobs:
           # playback.py, serveur-11 : jobs.py, serveur-12 : le début de playback.py (les parts se répartissent par rang : 13 morceaux, 12 parts).
           # mutator repère un mutant par sa position dans le fichier : une ligne ajoutée en haut de app.py fait refaire
           # tout le fichier, environ 15 h de calcul. En un seul job, il ne finissait jamais (runs 44282081246, 44504034976).
-          # Tests : SERVEUR_TESTS. Si app.py dépasse 4000 lignes, un job reçoit une tranche et autre chose, et dépasse
+          # Tests : SERVEUR_TESTS. Si app.py dépasse 3600 lignes, un job reçoit une tranche et autre chose, et dépasse
           # 350 min (run 44890954001) : ajouter une part. tests.test_ci_mutate_part le signale dès la PR qui franchit le seuil.
           - {part: serveur-1, share: 1/12, paths: hub/server}
           - {part: serveur-2, share: 2/12, paths: hub/server}

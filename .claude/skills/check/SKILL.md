@@ -21,7 +21,7 @@ Le contrôle rapide d'un lot en cours. La suite complète dure environ 30 minute
    | Changement | Tests |
    | --- | --- |
    | `hub/web/**` | `tests.test_ui`, `tests.test_labels_ui`, `tests.test_popups`, `tests.test_i18n` |
-   | `hub/server/app.py`, `hub/urls.py` | tous les `tests/test_server*.py` |
+   | `hub/server/app.py`, `hub/server/playback.py`, `hub/urls.py` | tous les `tests/test_server*.py` |
    | `hub/server/jobs.py` | `tests.test_jobs`, `tests.test_autoscan` |
    | `hub/db.py` | `tests.test_database` + ceux que `grep` trouve |
    | `hub/config.py`, `hub/__main__.py` | `tests.test_config`, `tests.test_cli` |

@@ -1,6 +1,6 @@
 # Interface HTTP de media_hub
 
-Ce document décrit ce que le serveur (`hub/server/app.py`) fait aujourd'hui, pour un client que le dépôt ne contrôle pas : appli Android TV, iOS, récepteur Chromecast, script. Il est écrit d'après le code ; ce qui n'y est pas déterminé est signalé par **Ambigu**.
+Ce document décrit ce que le serveur (`hub/server/app.py` et `hub/server/playback.py`) fait aujourd'hui, pour un client que le dépôt ne contrôle pas : appli Android TV, iOS, récepteur Chromecast, script. Il est écrit d'après le code ; ce qui n'y est pas déterminé est signalé par **Ambigu**.
 
 - Version du contrat : `GET /api/state` renvoie `"api": 1`. Ce nombre ne change qu'en cas de **rupture** (champ retiré, renommé, ou de sens différent). Ajouter un champ n'en est pas une : **un client ignore les champs qu'il ne connaît pas**.
 - « optionnel » = la clé est **absente** de l'objet (jamais `null`), sauf mention contraire.
