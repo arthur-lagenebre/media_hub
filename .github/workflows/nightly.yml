@@ -2,7 +2,7 @@ name: Nuit
 
 # Les passes longues de « faire bien » (skill ub-mode), sur tout hub/, une fois par nuit plutôt qu'à chaque PR :
 #   crapper : aucune fonction de hub/ au-dessus de CRAP 10, avec l'interface dans Chromium (Playwright) pour la couverture ;
-#   mutator : la passe de mutation, en parties parallèles (hub/server sur douze jobs), sans Playwright, chacune avec son cache différentiel
+#   mutator : la passe de mutation, en parties parallèles (hub/server sur treize jobs), sans Playwright, chacune avec son cache différentiel
 #             et ses seuls modules de tests (toute la suite par mutant ne tenait pas dans un job : voir « tests »).
 #             .github/scripts/mutate_part.py la lance fichier par fichier, et par tranches pour un long fichier :
 #             une partie arrêtée à la limite du job reprend à la passe suivante.
@@ -28,7 +28,7 @@ env:
   MUTATOR_REF: a5a0cb803b66e0cdb8bf471b3b08af701d424a41
   # Leurs lanceurs installent tree-sitter sans borne : pip suit ces versions (tree-sitter-language-pack 2.0 les casse).
   PIP_CONSTRAINT: ${{ github.workspace }}/media_hub/.github/constraints.txt
-  # Les modules de tests des douze parts de « serveur » (voir la matrice de mutator) : ceux du serveur, plus ceux qui
+  # Les modules de tests des treize parts de « serveur » (voir la matrice de mutator) : ceux du serveur, plus ceux qui
   # appellent ses routes sans porter son nom (activité, sauvegarde, téléchargements, étiquettes, avis, demandes,
   # suggestions). Sans eux, la tranche des demandes et des suggestions gardait 29 survivants pour 6 tués (run 44567224895).
   # Environ un tiers de temps en plus par mutant ; une tranche de 140 mutations prend alors un peu plus de 4 h.
@@ -107,24 +107,25 @@ jobs:
       # Coût accepté : un mutant tué seulement par un test d'un autre module passe pour survivant.
       matrix:
         include:
-          # hub/server sur douze jobs, une tranche de 400 lignes de app.py chacun (serveur-2 à serveur-10) ; serveur-1 : __init__.py et la fin de
-          # playback.py, serveur-11 : jobs.py, serveur-12 : le début de playback.py (les parts se répartissent par rang : 13 morceaux, 12 parts).
+          # hub/server sur treize jobs, une tranche de 400 lignes de app.py chacun (serveur-2 à serveur-10) ; serveur-1 : __init__.py et la fin de
+          # playback.py, serveur-11 : corrections.py, serveur-12 : jobs.py, serveur-13 : le début de playback.py (les parts se répartissent par rang : 14 morceaux, 13 parts).
           # mutator repère un mutant par sa position dans le fichier : une ligne ajoutée en haut de app.py fait refaire
           # tout le fichier, environ 15 h de calcul. En un seul job, il ne finissait jamais (runs 44282081246, 44504034976).
           # Tests : SERVEUR_TESTS. Si app.py dépasse 3600 lignes, un job reçoit une tranche et autre chose, et dépasse
           # 350 min (run 44890954001) : ajouter une part. tests.test_ci_mutate_part le signale dès la PR qui franchit le seuil.
-          - {part: serveur-1, share: 1/12, paths: hub/server}
-          - {part: serveur-2, share: 2/12, paths: hub/server}
-          - {part: serveur-3, share: 3/12, paths: hub/server}
-          - {part: serveur-4, share: 4/12, paths: hub/server}
-          - {part: serveur-5, share: 5/12, paths: hub/server}
-          - {part: serveur-6, share: 6/12, paths: hub/server}
-          - {part: serveur-7, share: 7/12, paths: hub/server}
-          - {part: serveur-8, share: 8/12, paths: hub/server}
-          - {part: serveur-9, share: 9/12, paths: hub/server}
-          - {part: serveur-10, share: 10/12, paths: hub/server}
-          - {part: serveur-11, share: 11/12, paths: hub/server}
-          - {part: serveur-12, share: 12/12, paths: hub/server}
+          - {part: serveur-1, share: 1/13, paths: hub/server}
+          - {part: serveur-2, share: 2/13, paths: hub/server}
+          - {part: serveur-3, share: 3/13, paths: hub/server}
+          - {part: serveur-4, share: 4/13, paths: hub/server}
+          - {part: serveur-5, share: 5/13, paths: hub/server}
+          - {part: serveur-6, share: 6/13, paths: hub/server}
+          - {part: serveur-7, share: 7/13, paths: hub/server}
+          - {part: serveur-8, share: 8/13, paths: hub/server}
+          - {part: serveur-9, share: 9/13, paths: hub/server}
+          - {part: serveur-10, share: 10/13, paths: hub/server}
+          - {part: serveur-11, share: 11/13, paths: hub/server}
+          - {part: serveur-12, share: 12/13, paths: hub/server}
+          - {part: serveur-13, share: 13/13, paths: hub/server}
           # scan et media ont fait perdre leur machine deux fois quand ils étaient ensemble (cause non établie : mémoire ?).
           # Séparés pour savoir lequel, moins de mutants à la fois, et une limite de mémoire par lancement de tests.
           - part: scan

@@ -15,7 +15,7 @@ HUB_SRV=<dossier> HUB_DATA=<dossier-données> python -m hub   # http://127.0.0.1
 
 ## Où est quoi
 
-- `hub/` : serveur (`server/app.py` routes, `server/playback.py` lecture vidéo, `server/jobs.py` tâches de fond, `db.py` SQLite, `scan/`, `media/`, `enrich.py`, `config.py`).
+- `hub/` : serveur (`server/app.py` routes, `server/playback.py` lecture vidéo, `server/corrections.py` corrections d'artiste et d'album, `server/jobs.py` tâches de fond, `db.py` SQLite, `scan/`, `media/`, `enrich.py`, `config.py`).
 - `hub/web/` : interface (HTML, CSS, JS ; espace de noms global `H` dans `core.js`).
 - `tests/`, `deploy/` (compose du NAS), `docs/` (API, décisions, pop-ups, agents). Les travaux restants (limites connues comprises) et les essais sur place sont dans Notion : `docs/TODO.md` et `docs/essais-sur-place.md` ne sont plus que des renvois.
 
