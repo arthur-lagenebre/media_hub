@@ -49,4 +49,6 @@ runs:
         if [ "$PLAYWRIGHT" = "true" ]; then
           .venv/bin/pip install playwright
           .venv/bin/playwright install --with-deps chromium
+          # Roboto, la police des téléphones Android : sans elle, la pile de style.css retombe sous Linux sur DejaVu Sans, plus large et plus haute que tout ce que voient les vrais appareils, et les tests de mise en page sur téléphone échouent
+          sudo apt-get install -y --no-install-recommends fonts-roboto
         fi
