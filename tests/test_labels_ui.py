@@ -291,9 +291,9 @@ class TestRenamedNameIsText(RenameCase):
         self.view("[data-key=scan-series]").click()                                                                     # une tâche dont l'intitulé porte le nom
         self.page.locator("#toast.on", has_text=f"Mise à jour lancée : {TRICKY}").wait_for()
         self.until(lambda: any(j["label"] == f"Mise à jour · {TRICKY}" for j in self.api("/api/jobs")["jobs"]))
-        job = self.view(".job .jt b", has_text="Mise à jour")
-        job.first.wait_for()
-        self.assertEqual(job.first.inner_text(), f"Mise à jour · {TRICKY}")
+        job = self.view(".job .jt b", has_text=TRICKY)                                                                  # pas la première « Mise à jour » : celle du scan de départ reste affichée jusqu'au prochain relevé (1,5 s)
+        job.wait_for()
+        self.assertEqual(job.inner_text(), f"Mise à jour · {TRICKY}")
         self.assertEqual(self.view(".job .jt b b").count(), 0)
         self.page.locator("#nav .tool[data-nav='#/search']").click()
         self.view("input[type=search]").fill("dark")

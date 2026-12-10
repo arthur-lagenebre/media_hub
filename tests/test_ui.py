@@ -3545,7 +3545,8 @@ class TestReaderZoom(ReaderCase):
                 self.assertEqual(edges, {"wider": True, "taller": True, "top": True, "left": True, "bottom": True, "right": True})
 
     def scroll_to(self, side):
-        """Amène l'image zoomée au bord gauche ou droit (comme si on l'y avait fait défiler)."""
+        """Amène l'image zoomée au bord gauche ou droit (comme si on l'y avait fait défiler), une fois retombé l'élan du glissement d'avant : il l'en écarterait de nouveau."""
+        self.page.wait_for_function("() => { var st = document.querySelector('.reader .stage'), at = st.scrollLeft + ',' + st.scrollTop, still = window.lastPan === at; window.lastPan = at; return still; }", polling=250)
         self.page.evaluate("s => { var st = document.querySelector('.reader .stage'); st.scrollLeft = s === 'gauche' ? 0 : st.scrollWidth; }", side)
         self.until(lambda: self.corner()[0] == side)
 
@@ -5023,6 +5024,7 @@ class TestArtistEditUi(UiCase):
     def test_the_administrator_has_both_buttons_an_ordinary_account_and_a_television_none(self):
         self.open_sheet()
         expect(self.admin_buttons()).to_have_count(2)
+        self.page.goto("about:blank")                                                             # sans quoi `open` ne change que le #, et la fiche de l'administrateur, gardée de côté, revient le temps que /api/artist réponde
         self.open("#/search")                                                                     # une page neuve : la fiche gardée de l'administrateur ne sert pas
         self.page.evaluate("Hub.session.auth = true; Hub.session.user = { id: 'x', name: 'bob', role: 'user' }; location.hash = " + json.dumps(f"#/artist/musique/{self.artist}"))
         self.view(".actions .btn", has_text="Tout lire").wait_for()
