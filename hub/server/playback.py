@@ -377,17 +377,8 @@ def api_subs(h, m, q):
     if extension == "sup":
         send_sup(h, hub, entry, path, kind, index, cache)
         return
-    side = None
-    if kind == "s":                                  # le fichier posé à côté : sa taille et sa date entrent dans la clé, sinon corriger un .srt resterait sans effet
-        sides = subtitles.side_files(path)
-        if index >= len(sides):
-            raise HttpError(404, "sous-titres introuvables")
-        side = sides[index]["path"]
-        try:
-            st = side.stat()
-        except OSError:
-            raise HttpError(404, "sous-titres introuvables")
-    stamp = f"{entry['id']}-{entry['mtime']}-{kind}{index}" + (f"-{st.st_size}-{st.st_mtime_ns}" if side else "")
+    side, suffix = side_file(path, index) if kind == "s" else (None, "")
+    stamp = f"{entry['id']}-{entry['mtime']}-{kind}{index}{suffix}"
     target = cache / f"{stamp}.vtt"
     if not target.is_file():
         try:
@@ -402,6 +393,19 @@ def api_subs(h, m, q):
         h.send_body(b"", "text/vtt; charset=utf-8", 304, {"ETag": tag, "Cache-Control": "private, no-cache"})
         return
     h.send_body(target.read_bytes(), "text/vtt; charset=utf-8", 200, {"ETag": tag, "Cache-Control": "private, no-cache"}, h.command == "HEAD")
+
+
+def side_file(path, index):
+    """(chemin, fin de clé) du sous-titre posé à côté de la vidéo : sa taille et sa date entrent dans la clé, sinon corriger un .srt resterait sans effet."""
+    sides = subtitles.side_files(path)
+    if index >= len(sides):
+        raise HttpError(404, "sous-titres introuvables")
+    side = sides[index]["path"]
+    try:
+        st = side.stat()
+    except OSError:
+        raise HttpError(404, "sous-titres introuvables")
+    return side, f"-{st.st_size}-{st.st_mtime_ns}"
 
 
 def send_sup(h, hub, entry, path, kind, index, cache):

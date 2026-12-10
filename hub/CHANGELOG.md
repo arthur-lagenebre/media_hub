@@ -1,3 +1,6 @@
+## 0.56.11 — 2026-12-10
+- Corrections internes.
+
 ## 0.56.10 — 2026-12-08
 - Corrections internes.
 
