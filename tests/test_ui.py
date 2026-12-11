@@ -573,6 +573,56 @@ def probe_summary(width, height, hdr=False, audio=(), subs=()):
             "audio": tracks(audio, "commentary"), "subs": tracks(subs, "forced")}
 
 
+class TestDiscord(UiCase):
+    """Le bot Discord branché (un faux bot sur la machine, voir test_discord) : « ▶ Discord » sur l'album et sur la piste, la télécommande de la musique."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        import threading
+        from http.server import ThreadingHTTPServer
+        from tests.test_discord import FakeBot
+        track = {"id": 1, "relativePath": "a.flac", "fullPath": "/music/a.flac", "title": "Un morceau du salon"}
+        answers = {"/api/play": (200, {"queued": 2}), "/api/pause": (200, {"ok": True}), "/api/status": (200, {"current": track, "paused": False, "queue": [], "voiceChannelId": 2 ** 62 + 1})}
+        cls.bot = ThreadingHTTPServer(("127.0.0.1", 0), type("Bot", (FakeBot,), {"answers": answers, "seen": []}))
+        threading.Thread(target=cls.bot.serve_forever, daemon=True).start()
+        cls.run_.hub.cfg.discord_url, cls.run_.hub.cfg.discord_token = f"http://127.0.0.1:{cls.bot.server_port}", "jeton"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.bot.shutdown()
+        cls.bot.server_close()
+        super().tearDownClass()
+
+    def sent(self):
+        return [(path, body) for _, path, _, body in self.bot.RequestHandlerClass.seen]
+
+    def setUp(self):
+        super().setUp()
+        del self.bot.RequestHandlerClass.seen[:]
+
+    def test_the_album_button_sends_its_folder_and_says_how_many_tracks_were_added(self):
+        self.open("#/i/" + self.item("musique", "Discovery")["id"])
+        self.view(".actions .btn", has_text="Discord").click()
+        expect(self.page.locator("#toast")).to_have_text("Ajouté sur Discord : 2 pistes")
+        self.assertEqual(self.sent(), [("/api/play", {"path": "Daft Punk/2001 - Discovery", "voiceChannelId": None})])
+
+    def test_the_menu_of_a_track_sends_the_track(self):
+        self.open("#/i/" + self.item("musique", "Discovery")["id"])
+        self.view(".trkmore").first.click()
+        self.page.locator(".menu .opt", has_text="▶ Discord").click()
+        expect(self.page.locator("#toast")).to_have_text("Ajouté sur Discord : 2 pistes")
+        self.assertEqual(self.sent(), [("/api/play", {"path": "Daft Punk/2001 - Discovery/01 - One More Time.flac", "voiceChannelId": None})])
+
+    def test_the_remote_shows_what_plays_and_pauses_it(self):
+        self.open("#/l/musique")
+        self.view(".tools .btn", has_text="Discord").click()
+        expect(self.page.locator(".menu.queue .qrow.now")).to_have_text(re.compile("Un morceau du salon"))
+        self.page.locator(".menu.queue .btn", has_text="Pause").click()
+        self.until(lambda: ("/api/pause", None) in self.sent())
+        self.page.keyboard.press("Escape")
+
+
 class TestQualityTags(UiCase):
     """Les badges de qualité et de langues, sous le titre d'un film et sous les saisons d'une série : seulement ce que l'API donne, rien quand le fichier n'est pas sondé, jamais de focus."""
 

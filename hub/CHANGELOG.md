@@ -1,3 +1,7 @@
+## 0.57.0 — 2026-12-11
+- Un bouton « ▶ Discord » sur les albums et les morceaux les fait jouer par le bot dans le salon vocal.
+- Dans la musique, le bouton « Discord » ouvre une télécommande : ce qui joue, la file, pause, suivant, arrêt.
+
 ## 0.56.11 — 2026-12-10
 - Corrections internes.
 

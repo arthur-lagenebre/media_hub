@@ -40,6 +40,7 @@
     'Annuler': 'Cancel',
     'Valider': 'OK',
     'Fermer': 'Close',
+    'Discord': 'Discord', '▶ Discord': '▶ Discord', 'Pause': 'Pause', 'Arrêter': 'Stop', 'Actualiser': 'Refresh', 'Rien ne joue sur Discord.': 'Nothing is playing on Discord.', 'Ajouté sur Discord : {tracks}': 'Added on Discord: {tracks}',
     'Changer': 'Change',
     'Renommer': 'Rename',
     'Supprimer': 'Delete',
@@ -1049,6 +1050,9 @@
 
   // Ce que le serveur écrit. Les libellés de bibliothèque viennent de la configuration (« Films », « Séries »…) : un nom que l'on a choisi soi-même reste tel quel.
   H.srv.en = {
+    // --- Le bot Discord (discord.py) ---
+    "le bot Discord n'est pas configuré sur ce serveur": 'the Discord bot isn’t set up on this server', 'le bot Discord ne répond pas': 'the Discord bot isn’t responding',
+    'le bot Discord a refusé la demande ({status})': 'the Discord bot refused the request ({status})', 'seuls un morceau ou un album se jouent sur Discord': 'only a track or an album can be played on Discord',
     // --- Bibliothèques, rubriques, liens ---
     'Films': 'Movies', 'Séries': 'TV shows', 'Musique': 'Music', 'Livres': 'Books',
     'Romans': 'Novels', 'Livre dont vous êtes héros': 'Gamebooks', 'Manuels': 'Manuals', 'Autres': 'Others', 'BD': 'Comics (BD)',
