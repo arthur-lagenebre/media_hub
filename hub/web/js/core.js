@@ -214,12 +214,12 @@
   // Qui est connecté : rempli à partir de /api/state (démarrage, Paramètres, Administration). Serveur ouvert (`auth` faux) : un seul profil, administrateur.
   // Masquer une action n'est qu'un confort : le serveur refuse (403) ce que le rôle ne permet pas.
   // `canRequest` : le compte peut demander un film (`can_request`) ; `requestSearch` : il peut aussi chercher dans TMDB un titre à demander (`request_search` : le droit, et une clé TMDB sur le serveur) ;
-  // `pending` : les demandes en attente, `suggestions` : les suggestions pas encore traitées ; /api/state ne les donne qu'à l'administrateur (0 sinon).
-  H.session = { auth: false, user: null, settings: {}, canRequest: false, requestSearch: false, pending: 0, suggestions: 0 };
+  // `discord` : le bot Discord est configuré sur le serveur (bouton « ▶ Discord ») ; `pending` : les demandes en attente, `suggestions` : les suggestions pas encore traitées ; /api/state ne les donne qu'à l'administrateur (0 sinon).
+  H.session = { auth: false, user: null, settings: {}, canRequest: false, requestSearch: false, pending: 0, suggestions: 0, discord: false };
   H.setSession = function (state) {
     H.session = { auth: !!(state && state.auth), user: (state && state.user) || null, settings: (state && state.settings) || {},
       canRequest: !!(state && state.can_request), requestSearch: !!(state && state.request_search), pending: state && typeof state.requests_pending === 'number' ? state.requests_pending : 0,
-      suggestions: state && typeof state.suggestions_new === 'number' ? state.suggestions_new : 0 };
+      suggestions: state && typeof state.suggestions_new === 'number' ? state.suggestions_new : 0, discord: !!(state && state.discord) };
   };
   // Les réglages du compte (gardés sur le serveur : ils le suivent d'un appareil à l'autre) ; `name` : « music_view »...
   H.setting = function (name) { return (H.session.settings || {})[name]; };

@@ -80,10 +80,11 @@
   M.albumMenu = function (itemId, title, libId) {
     H.menu(title, (canHear(libId) ? [
       { label: H.t('Lire l’album'), value: 'play' }, { label: H.t('Lecture aléatoire'), value: 'shuffle' },
-      { label: H.t('Jouer ensuite'), value: 'next' }, { label: H.t('Ajouter à la file d’attente'), value: 'end' }] : []).concat([{ label: H.t('Ajouter à une playlist…'), value: 'list' }]).concat(canGet(libId) ? [{ label: H.t('Télécharger l’album'), value: 'download' }] : [], [{ label: H.t('Signaler un problème'), value: 'report' }]), null, function (v) {
+      { label: H.t('Jouer ensuite'), value: 'next' }, { label: H.t('Ajouter à la file d’attente'), value: 'end' }] : []).concat(D.on(libId) ? [{ label: H.t('▶ Discord'), value: 'discord' }] : [], [{ label: H.t('Ajouter à une playlist…'), value: 'list' }]).concat(canGet(libId) ? [{ label: H.t('Télécharger l’album'), value: 'download' }] : [], [{ label: H.t('Signaler un problème'), value: 'report' }]), null, function (v) {
       if (v === 'report') H.actions.report({ item: itemId, title: title });
       else if (v === 'download') M.tracksOf(itemId).then(function (list) { H.actions.download(list.map(function (t) { return t.id; })); }).catch(fail);
       else if (v === 'play') M.playItem(itemId);
+      else if (v === 'discord') D.play('item', itemId);
       else if (v === 'shuffle') M.playItem(itemId, true);
       else if (v === 'next' || v === 'end') M.queueItem(itemId, v, title);
       else M.tracksOf(itemId).then(function (list) { M.addToPlaylist(list.map(function (t) { return t.id; }), title); }).catch(fail);
@@ -91,10 +92,11 @@
   };
   // `extra` : actions propres à l'endroit où l'on est (dans une playlist : monter, descendre, retirer) : [{label, value, run}]
   M.trackMenu = function (track, extra, libId) {
-    var options = (canHear(libId) ? [{ label: H.t('Jouer ensuite'), value: 'next' }, { label: H.t('Ajouter à la file d’attente'), value: 'end' }] : []).concat([{ label: H.t('Ajouter à une playlist…'), value: 'list' }]).concat(canGet(libId) ? [{ label: H.t('Télécharger'), value: 'download' }] : [], track.item ? [{ label: H.t('Signaler un problème'), value: 'report' }] : [], extra || []);
+    var options = (canHear(libId) ? [{ label: H.t('Jouer ensuite'), value: 'next' }, { label: H.t('Ajouter à la file d’attente'), value: 'end' }] : []).concat(D.on(libId) ? [{ label: H.t('▶ Discord'), value: 'discord' }] : [], [{ label: H.t('Ajouter à une playlist…'), value: 'list' }]).concat(canGet(libId) ? [{ label: H.t('Télécharger'), value: 'download' }] : [], track.item ? [{ label: H.t('Signaler un problème'), value: 'report' }] : [], extra || []);
     H.menu(track.title, options, null, function (v) {
       if (v === 'report') H.actions.report({ item: track.item, entry: track.id, title: track.title });
       else if (v === 'download') H.actions.download([track.id]);
+      else if (v === 'discord') D.play('entry', track.id);
       else if (v === 'next' || v === 'end') queueTracks([track], v, track.title);
       else if (v === 'list') M.addToPlaylist([track.id], track.title);
       else (extra || []).forEach(function (x) { if (x.value === v) x.run(); });
@@ -116,6 +118,49 @@
     e.preventDefault();
     M.playItem(a.getAttribute('data-key'));
   });
+
+  // --- Le bot Discord (music-bot) : le serveur relaie (POST /api/discord/…), le navigateur ne parle jamais au bot -------
+  var D = M.discord = {};
+  D.on = function (libId) { return H.session.discord && canHear(libId); };
+  // `what` : `entry` (un morceau) ou `item` (un album) ; le serveur retrouve le chemin, le bot répond combien de morceaux il a mis dans sa file.
+  D.play = function (what, id) {
+    return H.api('/api/discord/play/' + what + '/' + id, {}).then(function (res) { H.toast(H.t('Ajouté sur Discord : {tracks}', { tracks: H.plural(res.queued || 0, 'piste') })); }).catch(fail);
+  };
+  // La télécommande : le morceau en cours, la file, pause / reprise, suivant, stop. Relue après chaque commande, et à la demande (« Actualiser ») : le salon peut aussi la changer.
+  D.openRemote = function () {
+    var list = h('div', { class: 'menu-list qlist' }), footer = h('div', { class: 'btns' });
+    var box = H.box('wide queue', H.t('Discord'), list, footer);
+    function command(name, key) { H.api('/api/discord/' + name, {}).then(function () { paint(key); }).catch(fail); }
+    function row(t, now) {
+      return h('div', { class: 'qrow' + (now ? ' now' : '') }, h('div', { class: 'qt' }, h('span', { class: 'no' }, now ? H.icon('play') : ''), h('span', { class: 'ti' }, h('b', null, t.title || t.relativePath || ''))));
+    }
+    function buttons(s) {
+      H.clear(footer);
+      if (s && s.current) {
+        footer.appendChild(H.button(s.paused ? H.t('Reprendre') : H.t('Pause'), s.paused ? 'play' : 'pause', { 'data-key': 'dp', onclick: function () { command(s.paused ? 'resume' : 'pause', 'dp'); } }));
+        footer.appendChild(H.button(H.t('Suivant'), 'next', { 'data-key': 'dn', onclick: function () { command('skip', 'dn'); } }));
+        footer.appendChild(H.button(H.t('Arrêter'), 'close', { 'data-key': 'ds', onclick: function () { command('stop', 'dr'); } }));
+      }
+      footer.appendChild(H.button(H.t('Actualiser'), null, { 'data-key': 'dr', onclick: function () { paint('dr'); } }));
+      footer.appendChild(H.button(H.t('Fermer'), null, { 'data-key': 'dc', onclick: function () { H.overlay.close(); } }));
+    }
+    function paint(focusKey) {
+      return H.api('/api/discord/status').then(function (s) {
+        var queue = s.queue || [];
+        H.clear(list);
+        if (s.current) list.appendChild(row(s.current, true));
+        queue.forEach(function (t) { list.appendChild(row(t)); });
+        if (!s.current && !queue.length) list.appendChild(h('p', { class: 'muted' }, H.t('Rien ne joue sur Discord.')));
+        buttons(s);
+      }).catch(function (e) {
+        H.clear(list).appendChild(h('p', { class: 'muted' }, e.message));
+        buttons(null);
+      }).then(function () { H.focus.key(box, footer.querySelector('[data-key="' + focusKey + '"]') ? focusKey : footer.firstChild.getAttribute('data-key')); });
+    }
+    buttons(null);
+    H.overlay.open(box);
+    paint();
+  };
 
   // --- La file d'attente ---------------------------------------------------------------
   M.openQueue = function () {

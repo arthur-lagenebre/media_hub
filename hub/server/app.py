@@ -42,6 +42,7 @@ from .. import artistedit
 from .. import backup
 from .. import changelog
 from .. import countries
+from .. import discord
 from .. import enrich
 from .. import labels
 from .. import missing
@@ -1125,7 +1126,7 @@ def api_state(h, m, q):
         count = hub.db.one("SELECT COUNT(*) AS n FROM items WHERE lib=?", (lib.id,))["n"]
         libs.append({**labels.describe(hub.db, lib), "count": count, "scanned": hub.db.kv_get(f"scanned:{lib.id}"), "exists": lib.path.is_dir(), "play": h.can(lib.id, "play"), "download": h.can(lib.id, "download")})
     headers, renewed = refreshed_session(h)
-    h.send_json({"version": __version__, "libraries": libs, "ffmpeg": bool(hub.cfg.ffmpeg), "ffprobe": bool(hub.cfg.ffprobe), "tmdb": bool(hub.cfg.tmdb_key),
+    h.send_json({"version": __version__, "libraries": libs, "ffmpeg": bool(hub.cfg.ffmpeg), "ffprobe": bool(hub.cfg.ffprobe), "tmdb": bool(hub.cfg.tmdb_key), "discord": discord.enabled(hub.cfg),
                  "auth": hub.auth(), "user": h.user, "settings": prefs.load(hub.db, h.user["id"]), "api": API_VERSION, "busy": hub.jobs.busy(), "streams": hub.active, "max_streams": hub.cfg.max_streams,
                  "can_request": h.user["can_request"], "request_search": bool(h.user["can_request"] and hub.finder.configured()), **requests_state(h), **suggestions_state(h), **renewed}, 200, headers)
 
@@ -2457,6 +2458,53 @@ def api_playlist_edit(h, m, q):
 # ---------------------------------------------------------------------------
 # Progression
 # ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Le bot Discord (voir discord.py) : le serveur relaie, le jeton du bot reste ici
+# ---------------------------------------------------------------------------
+def bot_call(func, *args):
+    try:
+        return func(*args)
+    except discord.BotError as e:
+        raise HttpError(e.status, e.message) from None
+
+
+def discord_listener(h):
+    """Pour piloter le bot, lire une bibliothèque de musique au moins : sa file mêle tout ce que les comptes y ont mis."""
+    h.discard_body()
+    if not any(h.can(lib.id, "play") for lib in h.hub.cfg.libraries if lib.kind == "music"):
+        raise HttpError(403, "lecture non autorisée")
+
+
+def discord_path(h, what, ident):
+    """Le chemin, relatif à la racine musicale, d'un morceau (`entry`) ou du dossier d'un album (`item`) que le compte a le droit de lire ; jamais un chemin venu du client."""
+    row = h.hub.entry(ident) if what == "entry" else h.hub.item(ident)
+    h.require(row["lib"], "play")
+    lib = h.hub.cfg.library(row["lib"])
+    path = row["rel"] if what == "entry" and row["kind"] == "audio" else (meta_json(row["meta"]).get("folder") if what == "item" and row["type"] == "album" else None)
+    if lib is None or lib.kind != "music" or not isinstance(path, str) or not path:
+        raise HttpError(400, "seuls un morceau ou un album se jouent sur Discord")
+    return path
+
+
+@route("POST", r"/api/discord/play/(entry|item)/(\w+)")
+def api_discord_play(h, m, q):
+    h.discard_body()
+    path = discord_path(h, m.group(1), m.group(2))
+    h.send_json(bot_call(discord.play, h.hub.cfg, path))
+
+
+@route("GET", r"/api/discord/status")
+def api_discord_status(h, m, q):
+    discord_listener(h)
+    h.send_json(bot_call(discord.status, h.hub.cfg))
+
+
+@route("POST", r"/api/discord/(skip|stop|pause|resume)")
+def api_discord_control(h, m, q):
+    discord_listener(h)
+    h.send_json(bot_call(discord.call, h.hub.cfg, "POST", "/api/" + m.group(1)))
+
+
 def is_finished(kind, position, duration):
     if duration <= 0:
         return False

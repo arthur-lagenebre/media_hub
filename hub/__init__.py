@@ -1,3 +1,3 @@
 """media_hub : le serveur de la médiathèque (films, séries, musique, livres)."""
 
-__version__ = "0.56.11"
+__version__ = "0.57.0"

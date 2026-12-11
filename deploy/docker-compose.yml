@@ -66,6 +66,8 @@ services:
       HUB_INBOX_KEEP_FREE: "${HUB_INBOX_KEEP_FREE:-10240}"       # espace libre à garder sur le volume de la boîte (par défaut /data) : un envoi qui passerait en dessous est refusé
       HUB_INBOX_MAX_UPLOADS: "${HUB_INBOX_MAX_UPLOADS:-2}"       # envois simultanés
       TMDB_KEY: ${TMDB_KEY}
+      HUB_DISCORD_URL: ${HUB_DISCORD_URL:-}         # le bot Discord music-bot (http://<nas>:8095) ; vide, ou sans jeton : pas de bouton « ▶ Discord »
+      HUB_DISCORD_TOKEN: ${HUB_DISCORD_TOKEN:-}     # son jeton, qui ne quitte jamais le serveur
     volumes:
       - ${APPS}/media_hub-data:/data
       # Boîte de réception sur son propre dataset (facultatif) : décommente cette ligne ET « HUB_INBOX: /inbox » plus haut, ensemble. Crée d'abord le dataset

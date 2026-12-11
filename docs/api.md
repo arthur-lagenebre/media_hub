@@ -81,12 +81,13 @@ Trois façons de se présenter :
 
 ```json
 {"version": "…", "api": 1, "libraries": [{"id": "films", "label": "Films", "default_label": "Films", "kind": "movies", "count": 120, "scanned": 1730000000, "exists": true, "play": true, "download": true}],
- "ffmpeg": true, "ffprobe": true, "tmdb": false, "auth": true, "user": {"id": "default", "name": "admin", "role": "admin", "can_upload": true, "can_request": true, "remote_download": true}, "can_request": true, "request_search": true, "requests_pending": 0, "suggestions_new": 0, "settings": {"music_view": "albums", "movie_view": "sagas", "home_latest": "show", "home_unseen": "show", "home_shelf_rows": "2", "home_unseen_count": "12", "home_unseen_sort": "random", "home_requests": "show", "home_recommend": "show", "hide_spoilers": "show", "audio_langs": [], "sub_langs": [], "sub_mode": "forced"}, "busy": false, "streams": 0, "max_streams": 2}
+ "ffmpeg": true, "ffprobe": true, "tmdb": false, "discord": false, "auth": true, "user": {"id": "default", "name": "admin", "role": "admin", "can_upload": true, "can_request": true, "remote_download": true}, "can_request": true, "request_search": true, "requests_pending": 0, "suggestions_new": 0, "settings": {"music_view": "albums", "movie_view": "sagas", "home_latest": "show", "home_unseen": "show", "home_shelf_rows": "2", "home_unseen_count": "12", "home_unseen_sort": "random", "home_requests": "show", "home_recommend": "show", "hide_spoilers": "show", "audio_langs": [], "sub_langs": [], "sub_mode": "forced"}, "busy": false, "streams": 0, "max_streams": 2}
 ```
 
 - `libraries[].label` : le nom **affiché** de la bibliothèque (celui que l'administrateur a choisi avec `POST /api/library/<id>/label`, voir plus bas, sinon `default_label`) ; `libraries[].default_label` : son nom d'origine (celui de la configuration), où revenir. **L'identifiant `id` ne change jamais** : droits, préférences et données s'y accrochent ; un client s'en sert comme clé et n'écrit que `label`. Le même `label` s'écrit dans `GET /api/home`, `/api/search`, `/api/person`, `library` de `GET /api/library/<id>`, `/api/item/<id>` et `/api/artist/…`, et dans l'intitulé des tâches (`Mise à jour · Feuilletons`). Les droits d'un compte (`GET /api/users`) sont indexés par identifiant : le client y met les libellés de `/api/state`.
 - `libraries[].kind` : `movies` | `shows` | `music` | `books`. `scanned` : horodatage du dernier scan, ou `null`. `exists` : le dossier est présent.
 - `ffmpeg` / `ffprobe` : disponibles sur le serveur (sans eux : lecture directe seulement).
+- `discord` : le [bot Discord](#bot-discord) est configuré (`HUB_DISCORD_URL` et `HUB_DISCORD_TOKEN`) ; un client montre « ▶ Discord » seulement alors.
 - `libraries` ne contient que les bibliothèques que **le compte de la requête voit** ; `libraries[].play` et `libraries[].download` disent s'il peut y lire en ligne et y télécharger (`true` pour un administrateur et sur un serveur ouvert). Un client masque ses boutons de lecture ou de téléchargement quand ils valent `false`. `continue` (accueil) ne propose rien des bibliothèques où le compte ne peut pas lire.
 - `auth` : le serveur a des comptes. `user` : **le compte de la requête** (`role` : `admin` ou `user`) ; serveur ouvert : `{"id": "default", "name": <HUB_ADMIN>, "role": "admin", "can_upload": false, "can_request": true, "remote_download": true}`. `libraries[].download` dépend de l'origine de la requête : `false` quand la connexion n'est pas locale et que le compte n'a pas `remote_download` (voir [Local ou distant](#local-ou-distant)), `libraries[].play` n'en dépend jamais. `can_upload` : le compte peut envoyer dans la [boîte de réception](#boîte-de-réception) (`true` pour un administrateur ; `false` sur un serveur ouvert, où l'envoi est refusé). Un client masque les actions d'administration quand `role` n'est pas `admin`.
 - `settings` : les réglages d'affichage **du compte de la requête** (voir `GET /api/me/settings`), pour qu'un client n'ait pas d'appel de plus au démarrage.
@@ -632,6 +633,23 @@ Une playlist ne retient que des identifiants de pistes ; une piste dont le fichi
 - `<résumé>` : `{"id", "name", "count", "duration", "covers": [id d'albums, 4 au plus], "cover_urls": [leurs URLs], "updated"}`.
 - `<détail>` : le résumé plus `tracks` (`<piste>`) et `missing` (pistes disparues, non listées).
 - Erreurs : 400 (`donne un nom à la playlist`, `aucune piste valide à ajouter`, `position invalide`, 5000 pistes au plus par playlist), 404 `playlist inconnue`.
+
+## Bot Discord
+
+Le bot *music-bot* (un projet à part) joue la bibliothèque musicale dans un salon vocal. Le client ne lui parle jamais : le hub relaie, avec le jeton `HUB_DISCORD_TOKEN`, et n'envoie au bot que le chemin qu'il tient de sa base (relatif à la racine de la musique, qui est aussi celle du bot), jamais un chemin venu du client. Sans `HUB_DISCORD_URL` ou sans `HUB_DISCORD_TOKEN`, toutes ces routes répondent 503 `le bot Discord n'est pas configuré sur ce serveur` (et `discord` de `GET /api/state` vaut `false`).
+
+| Route | Corps | Réponse |
+| --- | --- | --- |
+| `POST /api/discord/play/entry/<id>` | `{}` | `{"queued": n}` : le morceau ajouté à la file du bot |
+| `POST /api/discord/play/item/<id>` | `{}` | `{"queued": n}` : tout l'album (son dossier), dans l'ordre |
+| `GET /api/discord/status` | | `{"current": <morceau> \| null, "paused": bool, "queue": [<morceau>], "voiceChannelId": "<texte>" \| null}` ; `<morceau>` : `{"id", "relativePath", "title"}`. L'identifiant du salon est un **texte** (64 bits : un nombre JavaScript le perdrait) |
+| `POST /api/discord/skip` | `{}` | `{"skipped": bool}` |
+| `POST /api/discord/stop` | `{}` | `{}` : la file vidée, le morceau en cours coupé |
+| `POST /api/discord/pause`, `POST /api/discord/resume` | `{}` | `{"ok": bool}` (`false` si le bot n'est dans aucun salon) |
+
+- Droits : `play` demande le droit de lire la bibliothèque du morceau ou de l'album, les autres routes celui de lire une bibliothèque de musique au moins ; 403 `lecture non autorisée` sinon.
+- Erreurs : 400 `seuls un morceau ou un album se jouent sur Discord` (une vidéo, un livre, un film), 404 `fichier inconnu` / `élément inconnu` ; **404 et 409 du bot relayés avec son message** (chemin absent de son index ; aucun salon vocal) ; 502 `le bot Discord ne répond pas` (injoignable ou pas de réponse en 5 s) ou `le bot Discord a refusé la demande (<code>)` (tout autre refus, dont un mauvais jeton : jamais un 401, qui renverrait le client à la connexion).
+- Après le scan d'une bibliothèque de musique, le hub appelle `POST /api/reload` du bot ; le résultat ou l'échec s'écrit au journal de la tâche, le scan réussit quand même.
 
 ## Progression
 
