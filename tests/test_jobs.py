@@ -229,7 +229,7 @@ class TestTasks(JobsCase):
                                   "Fichiers parasites · Compter", "Fichiers parasites · Nettoyage"})
 
     def test_a_scan_of_everything_scans_each_library(self):
-        libs = [types.SimpleNamespace(label="A"), types.SimpleNamespace(label="B")]
+        libs = [types.SimpleNamespace(label="A", kind="movies"), types.SimpleNamespace(label="B", kind="movies")]
         jobs_ = jobs.Jobs(types.SimpleNamespace(libraries=libs, ffprobe=""), "base")
         with mock.patch.object(jobs.scan, "scan_library", side_effect=lambda db, lib, log: lib.label) as scanned:
             job = jobs_.scan_all()

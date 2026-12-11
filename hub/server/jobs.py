@@ -17,7 +17,7 @@ from pathlib import Path
 
 from libraries.music import coverfile, wanted
 
-from .. import enrich, labels, request_search, scan
+from .. import discord, enrich, labels, request_search, scan
 from ..media import probe as prober
 from ..scan.common import is_album_cover
 
@@ -87,17 +87,18 @@ class Jobs:
 
     # --- Les tâches --------------------------------------------------------
     def scan(self, lib):
-        return self._submit(f"Mise à jour · {labels.shown(self.db, lib)}", self._then_probe(lambda log: scan.scan_library(self.db, lib, log)), ("scan", lib.id))
+        return self._submit(f"Mise à jour · {labels.shown(self.db, lib)}", self._then_probe(lambda log: scan.scan_library(self.db, lib, log), [lib]), ("scan", lib.id))
 
     def scan_all(self):
         def run(log):
             return [scan.scan_library(self.db, lib, log) for lib in self.cfg.libraries]
-        return self._submit("Mise à jour · tout", self._then_probe(run), ("scan-all",))
+        return self._submit("Mise à jour · tout", self._then_probe(run, self.cfg.libraries), ("scan-all",))
 
-    def _then_probe(self, first):
-        """La tâche qui fait `first` (un scan) puis met en file l'analyse des vidéos, s'il en reste à sonder et que ffprobe est là : une tâche à part, pour que le scan rende la main tout de suite."""
+    def _then_probe(self, first, libs):
+        """La tâche qui fait `first` (le scan de `libs`), demande au bot Discord de relire sa bibliothèque si `libs` en a une de musique, puis met en file l'analyse des vidéos, s'il en reste à sonder et que ffprobe est là : une tâche à part, pour que le scan rende la main tout de suite."""
         def run(log):
             result = first(log)
+            discord.reload_after_scan(self.cfg, libs, log)
             self.probe_pending()
             return result
         return run
