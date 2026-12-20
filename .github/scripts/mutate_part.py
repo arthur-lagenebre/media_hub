@@ -28,9 +28,9 @@ BATCH_LINES = 400    # hub/server/app.py : 3500 lignes et 850 mutations, soit un
 SURVIVED = 3          # code de sortie de mutator quand un mutant survit
 # Modules dont les tests ne portent pas (tous) le nom : sans cela, toute la suite pour chaque mutant, ou de faux survivants.
 OWN_TESTS = {
-    "__main__": "tests/test_cli.py",
+    "__main__": "tests/test_cli.py tests/test_backup.py",              # les commandes backup et restore
     "enrich": "tests/test_enrich*.py tests/test_person_films.py",     # person_films et fetch_person vivent dans enrich.py
-    "people": "tests/test_enrich_people.py tests/test_person_films.py",
+    "people": "tests/test_enrich_people.py tests/test_person_films.py tests/test_server_routes.py",     # /api/person : noms illisibles, graphies
 }
 
 
@@ -48,7 +48,7 @@ def python_files(root: Path, paths: list[str]) -> list[str]:
 def test_command(root: Path, patterns: str, python: str, memory_mb: int | None) -> str:
     found = {path.stem for pattern in patterns.split() for path in root.glob(pattern)}
     target = " ".join(f"tests.{name}" for name in sorted(found)) or "discover"
-    command = f"{python} -m unittest {target}"
+    command = f"{python} -m unittest -f {target}"     # -f : un mutant est tué dès le premier échec, inutile de finir la suite
     return f"ulimit -v {memory_mb * 1024}; {command}" if memory_mb else command
 
 
