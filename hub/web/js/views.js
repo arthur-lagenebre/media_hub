@@ -1163,6 +1163,7 @@
       if (d.type !== 'album' && entries.length) out.push(H.button(H.actions.seenLabel(d.type, view.allDone), 'check', { onclick: function () { setSeen(!view.allDone); } }));
       if (d.type === 'movie' && d.tmdb && H.isAdmin() && H.sagas) out.push(H.button(H.t('Ajouter à une saga'), 'plus', { 'data-key': 'saga-add', onclick: function () { H.sagas.addTo(d, load); } }));      // sans identifiant TMDB, un film ne peut pas entrer dans une saga
       if (entries.length && H.actions.canDownload(d.library && d.library.id)) out.push(H.button(d.type === 'album' ? H.t('Télécharger l’album') : H.t('Télécharger'), 'download', { 'data-key': 'download', onclick: function () { H.actions.downloadItem(d); } }));
+      if (d.type === 'movie' && entries.length) out.push(H.button(H.actions.infoLabel(d), 'info', { 'data-key': 'info', onclick: function () { H.actions.fileInfo(d, d.title); } }));
       out.push(H.button(H.t('Signaler un problème'), 'flag', { 'data-key': 'report', onclick: function () { H.actions.report({ item: d.id, title: d.title }); } }));
       return out.concat(H.actions.albumTools(d, load, RELEASE_TYPES), H.actions.posterTools(d, coverChanged), H.actions.tmdbTools(d, load),
         (d.links || []).map(function (l) { return h('a', { class: 'btn f', href: l.url, target: '_blank', rel: 'noopener noreferrer' }, H.tr(l.label)); }));

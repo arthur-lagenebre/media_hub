@@ -1,3 +1,7 @@
+## 0.59.0 — 2026-12-20
+- « Infos du fichier » montre la taille et le format d'un film, d'un épisode, d'un morceau ou d'un tome, et pour une vidéo l'image, les langues du son et les sous-titres. Tu le trouves dans le menu « … » et sur la fiche d'un film.
+- Pour une série ou un album, « Infos des fichiers » donne le nombre de fichiers et leur poids total.
+
 ## 0.58.0 — 2026-12-20
 - L'administrateur choisit qui peut se servir du bot Discord, compte par compte, sans toucher à l'écoute de la musique ici. Tout le monde garde ce droit au départ.
 

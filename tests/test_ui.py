@@ -5424,7 +5424,7 @@ class TestActionsMenu(UiCase):
     def test_a_film_unknown_to_tmdb_offers_neither(self):
         self.card("films", "Sans Etiquette").locator(".qbtn").click()
         self.page.locator(".menu .opt", has_text="Marquer comme vu").wait_for()
-        self.assertEqual(self.page.locator(".menu .opt").all_inner_texts(), ["Voir", "Marquer comme vu", "Mon avis", "Télécharger", "Signaler un problème"])
+        self.assertEqual(self.page.locator(".menu .opt").all_inner_texts(), ["Voir", "Marquer comme vu", "Mon avis", "Télécharger", "Infos du fichier", "Signaler un problème"])
 
     def test_a_show_knows_its_tmdb_page_once_enriched_and_a_saga_never_does(self):
         item = self.item("series", "Dark")
@@ -5457,6 +5457,209 @@ class TestActionsMenu(UiCase):
         self.choose("Marquer comme vu")
         self.until(lambda: all(all(self.done("films", title)) for title in titles))
         self.until(lambda: self.view(".grid .card.saga .badge.done").count() == 1)
+
+
+class TestFileInfo(UiCase):
+    """« Infos du fichier » dans les menus « … » (film, épisode, piste, tome, et « Infos des fichiers » pour une série ou un album) : une fenêtre en lecture seule, le détail lu par GET /api/entry/<id> pour un fichier,
+    le nombre de fichiers et le poids total (somme des `size` de GET /api/item/<id>, sans requête par fichier) pour plusieurs. Ce qui manque est omis."""
+
+    GIB = 2 ** 30
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        db = cls.run_.hub.db
+        rows = {(r["title"], r["season"], r["number"]) if r["title"] in ("Dark", "Vidéo Série") else (r["title"], None, None): r for r in db.query(
+            "SELECT i.title, e.season, e.number, e.id, e.rel, e.item_id FROM entries e JOIN items i ON i.id = e.item_id")}
+        cls.rows = rows
+        db.execute("UPDATE entries SET probe=NULL WHERE kind='video'")                  # rien de sondé, sauf ce qui suit (la tâche du démarrage a sondé ce qu'elle a pu)
+        film = rows[("Direct", None, None)]["id"]
+        db.set_probe(film, {"container": "mkv", "duration": 9300.0, "bitrate": 22_400_000, "size": 1,
+                            "video": {"codec": "hevc", "profile": "", "width": 3840, "height": 1600, "fps": 23.976, "depth": 10, "pix_fmt": "yuv420p10le", "hdr": True, "bitrate": 0},
+                            "audio": [{"index": 0, "codec": "eac3", "channels": 6, "lang": "fre", "title": "", "default": True, "commentary": False},
+                                      {"index": 1, "codec": "truehd", "channels": 8, "lang": "eng", "title": "", "default": False, "commentary": False}],
+                            "subs": [{"index": 0, "codec": "subrip", "lang": "fra", "title": "", "forced": True, "default": False, "text": True},
+                                     {"index": 1, "codec": "subrip", "lang": "fra", "title": "", "forced": False, "default": False, "text": True},
+                                     {"index": 2, "codec": "subrip", "lang": "eng", "title": "", "forced": False, "default": False, "text": True}]})
+        db.execute("UPDATE entries SET size=?, duration=? WHERE id=?", (int(24.3 * cls.GIB), 9300, film))
+        db.execute("UPDATE entries SET size=?, duration=? WHERE id=?", (int(1.5 * cls.GIB), 5400, rows[("Long", None, None)]["id"]))
+        for key, gib in ((("Dark", 1, 1), 1), (("Dark", 1, 2), 2), (("Dark", 2, 1), 0.5)):
+            db.execute("UPDATE entries SET size=?, duration=? WHERE id=?", (int(gib * cls.GIB), 3000, rows[key]["id"]))
+        cls.tracks = db.query("SELECT e.id, e.rel FROM entries e JOIN items i ON i.id = e.item_id WHERE i.title='Discovery' ORDER BY e.number")
+        for track in cls.tracks:
+            db.execute("UPDATE entries SET size=?, duration=? WHERE id=?", (10 * 2 ** 20, 300, track["id"]))
+
+    def window(self):
+        """Les lignes de la fenêtre, une fois ouverte."""
+        box = self.page.locator(".menu.confirm.fileinfo")
+        box.wait_for()
+        return box.locator(".lead").all_inner_texts()
+
+    def pick(self, label):
+        self.page.locator(".menu .opt", has_text=label).click()
+
+    def card_menu(self, lib, title):
+        self.open("#/l/" + lib)
+        card = self.view(f'.card[data-key="{self.item(lib, title)["id"]}"]')
+        card.wait_for()
+        card.locator(".qbtn").last.click()
+
+    def episode_menu(self, key):
+        self.open("#/i/" + self.rows[key]["item_id"])
+        self.view(f".epmore[data-key='m{self.rows[key]['id']}']").click()
+
+    def test_a_probed_film_lists_its_size_picture_sound_and_subtitles(self):
+        self.card_menu("films", "Direct")
+        self.pick("Infos du fichier")
+        self.assertEqual(self.window(), ["Direct (2022).mkv", "Taille : 24,3 Go", "Format : MKV · 2 h 35 · 22,4 Mb/s", "Image : HEVC 10 bits · 3840 × 1600 · 23,976 i/s · HDR",
+                                         "Son : Français E-AC-3 5.1 · Anglais TrueHD 7.1", "Sous-titres : Français (forcés) · Français · Anglais"])
+        self.assertEqual(self.page.locator(".menu h3").inner_text(), "Infos du fichier")
+
+    def test_a_film_that_is_not_probed_shows_its_name_size_format_and_length_only(self):
+        self.card_menu("films", "Long")
+        self.pick("Infos du fichier")
+        self.assertEqual(self.window(), ["Long (2023).mkv", "Taille : 1,5 Go", "Format : MKV · 1 h 30"])
+
+    def test_a_show_and_an_album_give_the_file_count_and_the_total_size_without_one_request_per_file(self):
+        asked = []
+        self.page.on("request", lambda r: asked.append(r.url))
+        self.card_menu("series", "Dark")
+        self.pick("Infos des fichiers")
+        self.assertEqual(self.window(), ["Dark", "3 fichiers · 3,5 Go"])
+        self.assertEqual(self.page.locator(".menu h3").inner_text(), "Infos des fichiers")
+        self.page.keyboard.press("Escape")
+        self.card_menu("musique", "Discovery")
+        self.pick("Infos des fichiers")
+        self.assertEqual(self.window(), ["Discovery", f"{len(self.tracks)} fichiers · {10 * len(self.tracks)} Mo"])
+        self.assertEqual([u for u in asked if "/api/entry/" in u and "/seen" not in u], [])
+
+    def test_a_track_shows_its_average_bitrate_and_a_saga_has_no_such_option(self):
+        self.open("#/i/" + self.item("musique", "Discovery")["id"])
+        self.view(f".trkmore[data-key='m{self.tracks[0]['id']}']").click()
+        self.pick("Infos du fichier")
+        self.assertEqual(self.window(), [self.tracks[0]["rel"].replace("\\", "/").rsplit("/", 1)[-1], "Taille : 10 Mo", "Format : FLAC · 5 min · 280 kb/s"])
+        self.page.keyboard.press("Escape")
+        self.open("#/l/films")
+        self.view(".grid .card.saga .qbtn").first.click()
+        self.page.locator(".menu .opt", has_text="Marquer comme vu").wait_for()
+        self.assertNotIn("Infos du fichier", " ".join(self.page.locator(".menu .opt").all_inner_texts()))
+
+    def test_an_episode_and_a_book_volume_open_the_same_window(self):
+        self.episode_menu(("Dark", 1, 2))
+        self.pick("Infos du fichier")
+        self.assertEqual(self.window()[:3], ["02 - Suite.mkv", "Taille : 2 Go", "Format : MKV · 50 min"])
+        self.page.keyboard.press("Escape")
+        self.open("#/i/" + self.item("livres", "Naruto")["id"])
+        self.view(".volumes .qbtn").first.click()
+        self.pick("Infos du fichier")
+        lines = self.window()
+        self.assertEqual((lines[0], lines[-1]), ("Tome 01.cbz", "Format : CBZ"))
+
+    def test_a_blurred_episode_is_named_by_its_number_and_never_by_its_file(self):
+        self.api("/api/me/settings", {"hide_spoilers": "all"})
+        self.addCleanup(self.api, "/api/me/settings", {"hide_spoilers": "show"})
+        self.episode_menu(("Dark", 1, 1))
+        self.pick("Infos du fichier")
+        lines = self.window()
+        self.assertEqual(lines[0], "S1 · E1")
+        self.assertNotIn("Pilote", " ".join(lines) + self.page.locator(".menu.fileinfo").inner_text())
+
+    def test_a_server_error_gives_the_usual_message_and_no_window(self):
+        self.page.route("**/api/entry/*", lambda route: route.fulfill(status=404, content_type="application/json", body='{"error": "fichier inconnu"}') if route.request.method == "GET" else route.continue_())
+        self.card_menu("films", "Direct")
+        self.pick("Infos du fichier")
+        expect(self.page.locator("#toast")).to_have_text("fichier inconnu")
+        self.assertEqual(self.page.locator(".menu").count(), 0)
+
+    def test_a_late_answer_does_not_open_over_another_page(self):
+        held = []
+        self.page.route("**/api/entry/*", lambda route: held.append(route) if route.request.method == "GET" else route.continue_())
+        self.card_menu("films", "Direct")
+        with self.page.expect_request("**/api/entry/*"):
+            self.pick("Infos du fichier")
+        self.open("#/l/series")
+        with self.page.expect_response("**/api/entry/*"):
+            held[0].continue_()
+        self.page.wait_for_timeout(300)
+        self.assertEqual(self.page.locator(".menu").count(), 0)
+
+    def test_the_window_opens_and_closes_with_the_keyboard_and_gives_the_focus_back(self):
+        self.episode_menu(("Dark", 1, 2))
+        self.page.locator(".menu .opt", has_text="Infos du fichier").focus()
+        self.press("Enter", wait=300)
+        self.window()
+        self.assertEqual(self.page.evaluate("document.activeElement.closest('.menu') && document.activeElement.closest('.menu').classList.contains('fileinfo')"), True)
+        self.assertEqual(self.focused(), "Annuler")
+        self.press("ArrowLeft", wait=200)
+        self.assertEqual(self.focused(), "Compris")
+        self.press("Enter", wait=300)
+        self.assertEqual(self.page.locator(".menu").count(), 0)
+        self.assertIn("epmore", self.page.evaluate("document.activeElement.className"))
+        self.episode_menu(("Dark", 1, 2))
+        self.page.locator(".menu .opt", has_text="Infos du fichier").click()
+        self.window()
+        self.press("Escape", wait=300)
+        self.assertEqual(self.page.locator(".menu").count(), 0)
+
+    def test_what_the_server_does_not_know_is_left_out_and_a_long_name_wraps_on_a_phone(self):
+        self.use_context(viewport={"width": 360, "height": 740}, has_touch=True, is_mobile=True)
+        long_name = "Une.Tres.Longue.Version.Du.Film.Sans.Aucune.Espace.Dans.Le.Nom.2160p.HDR.x265.REMUX-GROUPE" * 2 + ".mkv"
+        answer = {"id": "x", "item": "y", "kind": "video", "name": long_name, "size": 0, "duration": 0, "format": "mkv", "container": "mkv", "bitrate": 0,
+                  "video": {"codec": "h264", "profile": "", "width": 0, "height": 0, "fps": 0, "depth": 8, "pix_fmt": "", "hdr": False, "bitrate": 0},
+                  "audio": [{"index": 0, "codec": "aac", "channels": 0, "lang": "und", "title": "", "default": True, "commentary": False}, {"index": 1, "codec": "", "channels": 2, "lang": "", "title": "", "default": False, "commentary": True},
+                            {"index": 2, "codec": "dts", "channels": 3, "lang": "", "title": "", "default": False, "commentary": False}],
+                  "subs": [{"index": 0, "codec": "subrip", "lang": "und", "title": "", "forced": False, "default": False, "text": True}]}
+        self.page.route("**/api/entry/*", lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(answer)) if route.request.method == "GET" else route.continue_())
+        self.card_menu("films", "Direct")
+        self.pick("Infos du fichier")
+        lines = self.window()
+        self.assertEqual(lines, [long_name, "Format : MKV", "Image : H.264", "Son : AAC · 2.0 (commentaires) · DTS 3 canaux"])          # ni « 0 », ni « und », ni ligne vide
+        box = self.page.locator(".menu.fileinfo")
+        self.assertTrue(box.evaluate("el => el.scrollWidth <= el.clientWidth && Array.prototype.every.call(el.querySelectorAll('.lead'), p => p.getBoundingClientRect().right <= el.getBoundingClientRect().right)"))
+
+    def test_a_film_sheet_has_the_button_and_the_focus_comes_back_to_it(self):
+        self.open("#/i/" + self.item("films", "Direct")["id"])
+        button = self.view(".actions .btn[data-key='info']")
+        button.wait_for()
+        self.assertEqual(button.inner_text(), "Infos du fichier")
+        button.focus()
+        self.press("Enter", wait=300)
+        self.assertEqual(self.window()[:3], ["Direct (2022).mkv", "Taille : 24,3 Go", "Format : MKV · 2 h 35 · 22,4 Mb/s"])
+        self.press("Escape", wait=300)
+        self.assertEqual(self.page.locator(".menu").count(), 0)
+        self.assertEqual(self.page.evaluate("document.activeElement.getAttribute('data-key')"), "info")
+
+    def test_a_film_in_several_files_gives_their_count_and_total_size_from_its_sheet(self):
+        id_ = self.item("films", "Direct")["id"]
+
+        def two_files(route):
+            body = route.fetch().json()
+            body["entries"] = [dict(body["entries"][0], size=self.GIB), dict(body["entries"][0], size=2 * self.GIB)]
+            route.fulfill(response=route.fetch(), body=json.dumps(body))
+        self.page.route(f"**/api/item/{id_}", two_files)
+        self.open("#/i/" + id_)
+        self.view(".actions .btn[data-key='info']", has_text="Infos des fichiers").click()
+        self.assertEqual(self.window(), ["Direct", "2 fichiers · 3 Go"])
+
+    def test_a_show_an_album_and_a_book_sheet_have_no_such_button(self):
+        for lib, title in (("series", "Dark"), ("musique", "Discovery"), ("livres", "Naruto")):
+            self.open("#/i/" + self.item(lib, title)["id"])
+            self.view(".actions .btn[data-key='report']").wait_for()
+            self.assertEqual(self.view(".actions .btn[data-key='info']").count(), 0, title)
+
+    def test_the_window_is_in_english(self):
+        self.context.add_cookies([{"name": "hub_lang", "value": "en", "url": self.base}])
+        self.page.add_init_script("localStorage.setItem('hub.lang', JSON.stringify('en'))")
+        self.card_menu("films", "Direct")
+        self.pick("File info")
+        self.assertEqual(self.window(), ["Direct (2022).mkv", "Size: 24.3 GB", "Format: MKV · 2 h 35 · 22.4 Mb/s", "Video: HEVC 10-bit · 3840 × 1600 · 23.976 fps · HDR",
+                                         "Audio: French E-AC-3 5.1 · English TrueHD 7.1", "Subtitles: French (forced) · French · English"])
+        self.assertEqual(self.page.locator(".menu .btns .primary").inner_text(), "Got it")
+        self.page.keyboard.press("Escape")
+        self.card_menu("series", "Dark")
+        self.pick("Files info")
+        self.assertEqual(self.window(), ["Dark", "3 files · 3.5 GB"])
+        self.assertEqual(self.page.evaluate("Hub.missing"), [])
 
 
 class TestPersonalRating(UiCase):
