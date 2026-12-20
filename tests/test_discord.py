@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import socket
+import sqlite3
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -15,6 +16,7 @@ from tests.rig import call
 from tests.test_server_routes import RouteCase
 from tests.test_server_views import entry, item
 from hub import accounts, config, discord
+from hub import db as database
 
 TOKEN = "jeton-du-bot"
 CHANNEL = 123456789012345678901          # plus de 53 bits : un nombre JavaScript le perdrait
@@ -112,6 +114,72 @@ class TestPlay(DiscordCase):
         self.assertEqual(self.get("/api/discord/status", headers=self.hub.cookie(bob)).status, 403)
         self.assertEqual(self.post("/api/discord/stop", headers=self.hub.cookie(bob)).status, 403)
         self.assertEqual(self.seen, [])
+
+
+class TestRight(DiscordCase):
+    """Le droit « Discord » d'un compte : donné par défaut, retiré par l'administrateur sans toucher à l'écoute dans le hub."""
+    ROUTES = (("GET", "status"), ("POST", "play/entry/t1"), ("POST", "play/item/al"), ("POST", "skip"), ("POST", "stop"), ("POST", "pause"), ("POST", "resume"))
+
+    def setUp(self):
+        super().setUp()
+        self.boss = accounts.create(self.db, "boss", "motdepasse12")
+        self.bob = accounts.create(self.db, "bob", "motdepasse12")
+        for path in ("play", "status", "skip", "stop", "pause", "resume"):
+            self.answer(f"/api/{path}", 200, {})
+
+    def ask(self, method, path, row):
+        return call(self.hub, method, f"/api/discord/{path}", {} if method == "POST" else None, headers=self.hub.cookie(row))[1]
+
+    def set_right(self, value, uid=None, by=None):
+        return self.post(f"/api/user/{uid or self.bob['id']}/discord", {"discord": value}, headers=self.hub.cookie(by or self.boss))
+
+    def state(self, row):
+        return self.get("/api/state", headers=self.hub.cookie(row)).json()
+
+    def test_an_account_has_the_right_by_default(self):
+        self.assertTrue(self.state(self.bob)["discord"])
+        self.assertTrue(self.state(self.bob)["user"]["can_discord"])
+        for method, path in self.ROUTES:
+            with self.subTest(path=path):
+                self.assertEqual(self.ask(method, path, self.bob).status, 200)
+
+    def test_without_the_right_every_route_is_refused_and_listening_stays_open(self):
+        reply = self.set_right(False)
+        self.assertEqual((reply.status, reply.json()["can_discord"]), (200, False))
+        for method, path in self.ROUTES:
+            with self.subTest(path=path):
+                reply = self.ask(method, path, self.bob)
+                self.assertEqual((reply.status, reply.json()["error"]), (403, "tu n'as pas le droit d'utiliser le bot Discord"))
+        self.assertEqual(self.seen, [])
+        state = self.state(self.bob)
+        self.assertEqual((state["discord"], state["user"]["can_discord"], state["libraries"][0]["play"]), (False, False, True))
+        self.assertTrue(self.state(self.boss)["discord"])
+        self.assertTrue(self.set_right(True).json()["can_discord"])
+        self.assertEqual(self.ask("POST", "skip", self.bob).status, 200)
+
+    def test_only_an_administrator_changes_it_with_a_boolean_and_never_for_an_administrator(self):
+        self.assertEqual(self.set_right(False, by=self.bob).status, 403)
+        for wrong in (None, 0, "false"):
+            self.assertEqual(self.set_right(wrong).status, 400, wrong)
+        self.assertEqual(self.set_right(False, uid=self.boss["id"]).status, 400)
+        self.assertEqual(self.set_right(False, uid="inconnu").status, 404)
+        self.assertTrue(self.state(self.bob)["discord"])
+
+    def test_a_base_in_version_12_gives_the_right_to_every_account_and_keeps_the_rest(self):
+        path = self.root / "ancienne.db"
+        db = database.Database(path)
+        accounts.create(db, "boss", "motdepasse12")
+        alice = accounts.create(db, "alice", "motdepasse12")
+        accounts.set_can_request(db, alice["id"], False)
+        db.save_progress(alice["id"], "e1", 12.5, 100, False)
+        db.connection().close()
+        conn = sqlite3.connect(path)
+        conn.executescript("ALTER TABLE users DROP COLUMN can_discord; UPDATE kv SET value='12' WHERE key='schema';")
+        conn.close()
+        db = database.Database(path)
+        self.assertEqual((db.kv_get("schema"), database.SCHEMA_VERSION), (13, 13))
+        self.assertEqual([tuple(r) for r in db.query("SELECT name, can_request, can_discord FROM users ORDER BY name")], [("alice", 0, 1), ("boss", 1, 1)])
+        self.assertEqual([tuple(r) for r in db.query("SELECT entry_id, position FROM progress")], [("e1", 12.5)])
 
 
 class TestRemote(DiscordCase):

@@ -19,7 +19,7 @@ Le bot ne se pilote **que par le hub** (`/api/discord/…`, voir `docs/api.md`, 
 
 Chaque appel passe par `curl -sS -w '\n%{http_code}'`, avec `-H "Authorization: Bearer $HUB_API_TOKEN"` quand la variable existe. Le jeton s'écrit **toujours** `$HUB_API_TOKEN`, jamais en clair : ne l'affiche pas, ne le demande pas dans la conversation, et ne demande jamais de mot de passe. Un 401 veut dire qu'il manque ou qu'il a expiré : dis à l'utilisateur de le régénérer et arrête-toi.
 
-D'abord, `GET /api/state` : si `discord` vaut `false`, le bot n'est pas configuré sur ce hub (`HUB_DISCORD_URL` et `HUB_DISCORD_TOKEN`, voir le README) ; dis-le et arrête-toi.
+D'abord, `GET /api/state` : si `discord` vaut `false`, regarde `user.can_discord` : à `false`, l'administrateur a retiré à ce compte le droit « Discord » ; sinon le bot n'est pas configuré sur ce hub (`HUB_DISCORD_URL` et `HUB_DISCORD_TOKEN`, voir le README) ; dis-le et arrête-toi.
 
 ## Commandes
 
@@ -49,7 +49,7 @@ En une ou deux lignes, en français :
 - jouer : « <album ou morceau> : n morceau(x) ajouté(s) à la file Discord » (`queued` de la réponse) ;
 - état : le morceau en cours (`current.title`, « en pause » si `paused`), puis la file (`queue`, 10 titres au plus, et le nombre restant) ; rien en cours ni en attente : « rien ne joue » ;
 - pause, reprise : `ok` à `false` veut dire que le bot n'est dans aucun salon ; suivant : `skipped` à `false`, rien à passer ;
-- une erreur : son code et le message `error` du hub, tels quels (404 et 409 viennent du bot : chemin inconnu de son index, aucun salon vocal ; 502 : bot injoignable ; 403 : le compte n'a pas le droit de lire la musique).
+- une erreur : son code et le message `error` du hub, tels quels (404 et 409 viennent du bot : chemin inconnu de son index, aucun salon vocal ; 502 : bot injoignable ; 403 : le compte n'a pas le droit « Discord », ou pas celui de lire la musique).
 
 ## Garde-fous
 

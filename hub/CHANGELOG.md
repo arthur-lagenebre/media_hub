@@ -1,3 +1,6 @@
+## 0.58.0 — 2026-12-20
+- L'administrateur choisit qui peut se servir du bot Discord, compte par compte, sans toucher à l'écoute de la musique ici. Tout le monde garde ce droit au départ.
+
 ## 0.57.0 — 2026-12-11
 - Un bouton « ▶ Discord » sur les albums et les morceaux les fait jouer par le bot dans le salon vocal.
 - Dans la musique, le bouton « Discord » ouvre une télécommande : ce qui joue, la file, pause, suivant, arrêt.
