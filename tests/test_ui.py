@@ -7888,6 +7888,29 @@ class TestAlbumEditUi(UiCase):
         self.assertEqual(self.served(), original)
         self.assertEqual(self.sheet()["edited"], [])
 
+    def test_the_focus_goes_to_change_the_cover_even_when_the_sheet_is_redrawn_under_the_window(self):
+        with self.page.expect_file_chooser() as chooser:
+            self.open_sheet()
+            self.view(".actions .btn", has_text="Changer la pochette").click()
+        chooser.value.set_files(files=[{"name": "pochette.png", "mimeType": "image/png", "buffer": solid_png(60, 60)}])
+        reset = self.view(".actions [data-key=poster-reset]")
+        reset.wait_for()
+        self.page.evaluate("location.hash = '#/l/musique'")
+        self.view(".grid .card").first.wait_for()
+        held, sheet = [], re.compile(rf"/api/item/{self.album['id']}$")
+        self.page.route(sheet, lambda route: held.append(route))
+        with self.page.expect_request(sheet):                       # Retour montre la fiche gardée et la relit : la réponse attend
+            self.page.go_back()
+        reset.click()
+        self.page.locator(".menu .btn.danger").wait_for()
+        self.page.evaluate("document.querySelector('[data-key=poster-reset]').setAttribute('data-old', '1')")
+        held[0].continue_()
+        expect(self.page.locator("[data-old]")).to_have_count(0)    # redessinée sous la fenêtre
+        self.page.unroute(sheet)
+        self.page.locator(".menu .btn.danger").click()
+        expect(reset).to_have_count(0)
+        expect(self.view(".actions .btn", has_text="Changer la pochette")).to_be_focused()
+
     def test_in_english_the_buttons_the_form_and_the_refusal_are_translated(self):
         self.api(f"/api/item/{self.album['id']}/edit", {"title": "Autre titre"})
         self.page.context.add_cookies([{"name": "hub_lang", "value": "en", "url": self.base}])

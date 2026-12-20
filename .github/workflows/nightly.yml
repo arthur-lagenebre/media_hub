@@ -37,12 +37,14 @@ env:
   # « Télécharger à distance » (Handler.can et require) est dans test_remote : 18 s, et 3 survivants de la passe 44781939687.
   # Les corrections d'album et d'artiste (routes /api/music/…/edit, noms affichés) sont dans test_album_edit et test_artist_edit :
   # 21 s, et 6 survivants de la passe 45008874591.
+  # Les routes du bot Discord et les albums en collaboration sont dans test_discord et test_collaborations : 23 s, et 20 des 23 survivants de
+  # la passe 50599468478.
   SERVEUR_TESTS: >-
     tests/test_server*.py tests/test_range.py tests/test_autoscan.py tests/test_jobs.py
     tests/test_activity.py tests/test_backup.py tests/test_downloads.py tests/test_labels.py tests/test_labels_hostile.py tests/test_ratings.py
     tests/test_request_search*.py tests/test_artist_search.py tests/test_requests.py tests/test_suggestions.py
     tests/test_person_films.py tests/test_enrich_people.py tests/test_saga_next.py tests/test_remote.py
-    tests/test_album_edit.py tests/test_artist_edit.py
+    tests/test_album_edit.py tests/test_artist_edit.py tests/test_discord.py tests/test_collaborations.py
 
 jobs:
   changes:
@@ -131,7 +133,8 @@ jobs:
           - part: scan
             paths: hub/scan
             # test_album_edit : scan/edits.py (corrections d'album réappliquées au scan), 31 survivants sans lui (passe 45008874591).
-            tests: tests/test_scan.py tests/test_video_scan.py tests/test_album_edit.py
+            # test_collaborations : scan/music.py (artistes crédités, albums manquants d'une collaboration), 13 survivants sans lui (passe 50599468478).
+            tests: tests/test_scan.py tests/test_video_scan.py tests/test_album_edit.py tests/test_collaborations.py
             workers: 2
             memory_mb: 4096
           - part: media

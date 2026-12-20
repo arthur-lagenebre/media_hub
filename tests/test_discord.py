@@ -5,6 +5,7 @@ Le navigateur ne parle qu'au hub ; le hub envoie au bot le chemin de la base (ja
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import socket
 import sqlite3
@@ -31,7 +32,7 @@ class FakeBot(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(length)) if length else None
         self.seen.append((self.command, self.path, self.headers.get("Authorization"), body))
         status, answer = self.answers.get(self.path, (404, {"error": "introuvable"}))
-        raw = b"" if answer is None else json.dumps(answer).encode()
+        raw = answer if isinstance(answer, bytes) else b"" if answer is None else json.dumps(answer).encode()
         self.send_response(status)
         self.send_header("Content-Length", str(len(raw)))
         self.end_headers()
@@ -95,6 +96,16 @@ class TestPlay(DiscordCase):
         _, reply = call(self.hub, "POST", "/api/discord/play/entry/t1", {})
         self.assertEqual((reply.status, reply.json()["error"]), (502, discord.UNREACHABLE))
 
+    def test_an_answer_that_is_not_json_is_a_502(self):
+        self.answer("/api/play", 200, b"<html>")
+        reply = self.post("/api/discord/play/entry/t1")
+        self.assertEqual((reply.status, reply.json()["error"]), (502, discord.UNREACHABLE))
+
+    def test_a_refusal_that_is_not_json_keeps_its_status(self):
+        self.answer("/api/play", 404, b"<html>")
+        reply = self.post("/api/discord/play/entry/t1")
+        self.assertEqual((reply.status, reply.json()["error"]), (404, discord.REFUSED.format(status=404)))
+
     def test_a_token_refused_by_the_bot_is_a_502_not_a_401(self):
         self.answer("/api/play", 401, {"error": "unauthorized"})
         self.assertEqual(self.post("/api/discord/play/entry/t1").status, 502)          # un 401 renverrait la personne à la page de connexion
@@ -103,6 +114,16 @@ class TestPlay(DiscordCase):
         self.assertEqual(self.post("/api/discord/play/entry/v1").status, 400)
         self.assertEqual(self.post("/api/discord/play/item/mv").status, 400)
         self.assertEqual(self.post("/api/discord/play/entry/inconnu").status, 404)
+        self.assertEqual(self.seen, [])
+
+    def test_an_audio_file_of_a_library_that_is_not_music_is_refused(self):
+        self.hub.cfg.libraries[0] = dataclasses.replace(self.lib, kind="movies")
+        self.assertEqual(self.post("/api/discord/play/entry/t1").status, 400)
+        self.assertEqual(self.seen, [])
+
+    def test_an_album_without_a_folder_is_refused(self):
+        self.fill([item("al", "album", meta={"folder": ""})], [])
+        self.assertEqual(self.post("/api/discord/play/item/al").status, 400)          # un chemin vide serait toute la bibliothèque
         self.assertEqual(self.seen, [])
 
     def test_an_account_that_cannot_play_the_library_cannot_send_it(self):

@@ -192,7 +192,7 @@ def probe_one(ffprobe, db, row, path, log):
         return False
 
 
-def probe_videos(cfg, db, log, unreadable, stop=lambda: False):
+def probe_videos(cfg, db, log, unreadable, stop):
     """Sonde (ffprobe) les vidéos qui ne l'ont pas encore été, ou par une version plus ancienne, une par une : la fiche en tire qualité d'image et langues sans attendre la première lecture. Rend {probed, failed, left, interrupted}.
 
     Un fichier illisible est dit au journal, noté dans `unreadable` s'il existe (absent, il peut être sur un volume pas encore monté : la prochaine analyse le reprend) et n'arrête rien ; sans ffprobe, rien n'est sondé et rien n'échoue. `stop()` est demandé avant chaque fichier : vrai, on s'arrête là (`interrupted`)."""

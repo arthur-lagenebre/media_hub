@@ -291,7 +291,7 @@
     if (album && (d.edited || []).indexOf('poster') >= 0) tools.push(H.button(H.t('Rétablir la pochette'), 'refresh', { 'data-key': 'poster-reset', onclick: function () {
       H.confirm({ title: H.t('Rétablir la pochette ?'), lead: [H.t('La pochette choisie est supprimée : celle des fichiers revient.')], ok: H.t('Supprimer la pochette choisie'), danger: true,
         submit: function () { return H.api('/api/item/' + d.id + '/edit', { poster: null }); },
-        done: function () { H.toast(H.t('Pochette d’origine rétablie')); try { change.focus(); } catch (e) { /* tant pis */ } done(); } });      // son bouton disparaît : le focus va à « Changer la pochette »
+        done: function () { H.toast(H.t('Pochette d’origine rétablie')); H.focus.key(H.current().el, 'poster'); done(); } });      // son bouton disparaît : le focus va à « Changer la pochette », cherché par sa clé (la fiche a pu se redessiner sous la fenêtre, `change` n'y est alors plus)
     } }));
     return tools;
   };
@@ -362,7 +362,7 @@
       H.confirm({ title: H.t('Revenir à la fiche automatique ?'), ok: H.t('Revenir'),
         lead: [H.t('La fiche choisie à la main est oubliée : le hub cherche de nouveau la série d’après le nom de son dossier.')],
         submit: function () { return H.api('/api/item/' + d.id + '/tmdb', { tmdb: null }); },
-        done: function () { H.toast(H.t('Fiche automatique rétablie')); try { change.focus(); } catch (e) { /* tant pis */ } done(); } });
+        done: function () { H.toast(H.t('Fiche automatique rétablie')); H.focus.key(H.current().el, 'tmdb'); done(); } });
     } })];
   };
   // Le bouton « … » d'une couverture de tome : le même menu que celui d'un épisode.

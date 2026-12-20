@@ -38,37 +38,39 @@ class TestTestCommand(ProjectCase):
         self.write("hub/a.py")
         self.write("hub/b.py")
         commands = self.plan(["hub/a.py", "hub/b.py"], "tests/test_beta.py tests/test_alpha*.py")
-        expected = "/venv/python -m unittest tests.test_alpha tests.test_alpha_more tests.test_beta"
+        expected = "/venv/python -m unittest -f tests.test_alpha tests.test_alpha_more tests.test_beta"
         self.assertEqual([option(c, "--test-command") for c in commands], [expected, expected])
 
     def test_without_patterns_a_file_gets_the_tests_named_after_it(self):
         self.write("hub/alpha.py")
         command = self.plan(["hub/alpha.py"])[0]
-        self.assertEqual(option(command, "--test-command"), "/venv/python -m unittest tests.test_alpha tests.test_alpha_more")
+        self.assertEqual(option(command, "--test-command"), "/venv/python -m unittest -f tests.test_alpha tests.test_alpha_more")
 
     def test_the_two_slow_modules_have_their_own_tests(self):
         self.write("hub/__main__.py")
         self.write("hub/people.py")
+        self.write("tests/test_backup.py")
+        self.write("tests/test_server_routes.py")
         commands = self.plan(["hub/__main__.py", "hub/people.py"])
-        self.assertEqual(option(commands[0], "--test-command"), "/venv/python -m unittest tests.test_cli")
+        self.assertEqual(option(commands[0], "--test-command"), "/venv/python -m unittest -f tests.test_backup tests.test_cli")
         self.assertEqual(option(commands[1], "--test-command"),
-                         "/venv/python -m unittest tests.test_enrich_people tests.test_person_films")
+                         "/venv/python -m unittest -f tests.test_enrich_people tests.test_person_films tests.test_server_routes")
 
     def test_enrich_also_gets_the_tests_of_the_filmographies_it_builds(self):
         self.write("hub/enrich.py")
         self.write("tests/test_enrich.py")
         self.assertEqual(option(self.plan(["hub/enrich.py"])[0], "--test-command"),
-                         "/venv/python -m unittest tests.test_enrich tests.test_enrich_people tests.test_person_films")
+                         "/venv/python -m unittest -f tests.test_enrich tests.test_enrich_people tests.test_person_films")
 
     def test_a_file_without_tests_falls_back_on_the_whole_suite(self):
         self.write("hub/urls.py")
-        self.assertEqual(option(self.plan(["hub/urls.py"])[0], "--test-command"), "/venv/python -m unittest discover")
+        self.assertEqual(option(self.plan(["hub/urls.py"])[0], "--test-command"), "/venv/python -m unittest -f discover")
 
     def test_a_memory_limit_wraps_the_test_command(self):
         self.write("hub/alpha.py")
         command = self.plan(["hub/alpha.py"], memory_mb=4096)[0]
         self.assertEqual(option(command, "--test-command"),
-                         "ulimit -v 4194304; /venv/python -m unittest tests.test_alpha tests.test_alpha_more")
+                         "ulimit -v 4194304; /venv/python -m unittest -f tests.test_alpha tests.test_alpha_more")
 
 
 class TestFilesAndCoverage(ProjectCase):

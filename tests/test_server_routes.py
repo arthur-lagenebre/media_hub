@@ -160,6 +160,10 @@ class TestSeenRoutes(RouteCase):
         self.assertIsNotNone(self.progress("e1"))
         self.assertEqual(self.post("/api/entry/nope/seen").status, 404)
 
+    def test_the_details_of_a_file_give_its_name_without_its_folder(self):
+        self.fill([item("mv")], [entry("v1", "mv", rel="Un/Deux/Film.mkv"), entry("v2", "mv", rel="Seul.mkv")])          # v2 : posé à la racine de la bibliothèque
+        self.assertEqual([self.get(f"/api/entry/{ident}").json()["name"] for ident in ("v1", "v2")], ["Film.mkv", "Seul.mkv"])
+
     def test_dismissing_remembers_the_last_progress_or_zero(self):
         self.assertEqual(self.post("/api/item/s1/dismiss").json(), {"ok": True})
         self.assertEqual(self.db.kv_get(app.dismiss_key(ME, "s1")), 0)

@@ -1,3 +1,6 @@
+## 0.59.2 — 2026-12-20
+- Au clavier ou à la télécommande, tu ne perds plus ta place sur la page après « Rétablir la pochette » ou « Revenir à la fiche automatique ».
+
 ## 0.59.1 — 2026-12-20
 - Dans les droits d'un compte, les boutons Oui et Non de « Discord » sont alignés avec les autres, et l'explication de « Télécharger à distance » est de nouveau juste en dessous.
 
