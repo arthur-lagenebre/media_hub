@@ -1,3 +1,6 @@
+## 0.59.1 — 2026-12-20
+- Dans les droits d'un compte, les boutons Oui et Non de « Discord » sont alignés avec les autres, et l'explication de « Télécharger à distance » est de nouveau juste en dessous.
+
 ## 0.59.0 — 2026-12-20
 - « Infos du fichier » montre la taille et le format d'un film, d'un épisode, d'un morceau ou d'un tome, et pour une vidéo l'image, les langues du son et les sous-titres. Tu le trouves dans le menu « … » et sur la fiche d'un film.
 - Pour une série ou un album, « Infos des fichiers » donne le nombre de fichiers et leur poids total.

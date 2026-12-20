@@ -11763,6 +11763,21 @@ class TestDiscordRightInTheUi(RequestsUiCase):
         self.assertEqual(self.rights_box(page).locator('[data-key="r-discord-no"]').get_attribute("aria-pressed"), "true")
         self.assertEqual(self.discord_button(self.session("bob")).count(), 0)
 
+    def test_its_buttons_line_up_with_the_other_rights_and_the_remote_hint_stays_under_its_row(self):
+        page = self.session("admin")
+        for width in (1920, 390):
+            with self.subTest(width=width):
+                page.set_viewport_size({"width": width, "height": 1000})
+                box = self.rights_box(page)
+                rows = box.locator(".rrow:not([data-lib])")
+                self.assertEqual(rows.count(), 4)
+                spots = rows.evaluate_all("rows => rows.map(r => [].map.call(r.querySelectorAll('.chip'), c => { var b = c.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.width)]; }))")
+                self.assertEqual(spots, [spots[0]] * 4)
+                self.assertTrue(rows.evaluate_all("rows => rows.every(r => r.querySelector('.chip').getBoundingClientRect().top < r.querySelector('b').getBoundingClientRect().bottom)"))          # le nom et ses boutons sur une seule ligne
+                self.assertEqual(box.locator(".rrow[data-remote-right] + [data-remote-hint]").count(), 1)
+                self.assertTrue(box.evaluate("b => b.scrollWidth <= b.clientWidth"))
+                box.locator(".btn", has_text="Annuler").click()
+
     def test_a_failed_save_of_the_right_is_said(self):
         page = self.session("admin")
         page.route(re.compile("/api/user/.*/discord$"), lambda route: route.fulfill(status=500, content_type="application/json", body=json.dumps({"error": "base verrouillée"})))

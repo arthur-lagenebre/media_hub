@@ -600,8 +600,8 @@
         var row = h('div', { class: 'rrow' }, h('b', null, f[1]), chips[f[0]].yes, chips[f[0]].no);
         row.setAttribute(f[2], '1');
         rows.appendChild(row);
+        if (f[0] === 'remote') rows.appendChild(h('p', { class: 'muted rhint', 'data-remote-hint': '1' }, H.t('Par ts.net, pas à la maison. Contre la copie, retirer aussi « Lecture ».')));
       });
-      rows.appendChild(h('p', { class: 'muted rhint', 'data-remote-hint': '1' }, H.t('Par ts.net, pas à la maison. Contre la copie, retirer aussi « Lecture ».')));
       function paint() {
         (state.libraries || []).forEach(function (l) {
           var d = draft[l.id], b = buttons[l.id];
