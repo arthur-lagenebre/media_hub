@@ -322,6 +322,8 @@ html[data-device="phone"] .info .credit .who, html[data-device="tablet"] .info .
 .menu { background: var(--s1); border-radius: 1rem; padding: 1.1rem; width: min(30rem, 92vw); max-height: 84vh; display: flex; flex-direction: column; box-shadow: 0 1.4rem 3rem rgba(0, 0, 0, 0.6); }
 .menu h3 { font-size: 1.15rem; padding: 0.2rem 0.6rem 0.8rem; overflow-wrap: anywhere; }
 .menu .lead { padding: 0 0.6rem 0.7rem; color: var(--text); font-size: 0.95rem; }
+.menu.fileinfo { overflow-y: auto; }
+.menu.fileinfo .lead { padding-bottom: 0.45rem; overflow-wrap: anywhere; }      /* un nom de fichier sans espace se coupe dans la fenêtre, téléphone compris */
 .menu > .btn { align-self: stretch; margin: 0.1rem 0.6rem 0.2rem; }      /* un bouton posé dans le corps de la fenêtre (« Compter », un rôle à changer) */
 .menu .formerr { margin: 0.1rem 0.6rem 0.2rem; color: #ffa595; font-weight: 600; }
 .menu .formerr:empty { display: none; }

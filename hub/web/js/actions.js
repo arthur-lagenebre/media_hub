@@ -74,6 +74,64 @@
     H.confirm({ title: H.t('Pourquoi cette suggestion ?'), lead: lead, ok: H.t('Compris') });
   };
 
+  // --- Infos du fichier (lecture seule) -------------------------------------------------------------------------------
+  // Un seul fichier (film, épisode, piste, tome) : GET /api/entry/<id>, où `audio` et `subs` sont des listes d'objets (pas les listes de langues des `entries` de /api/item).
+  // Plusieurs (série, album, film en parties) : leur nombre et leur poids total, d'après les `size` de /api/item, sans une requête par fichier. Ce qui manque (pas sondé, 0, « und ») est omis.
+  var CODECS = { hevc: 'HEVC', h264: 'H.264', av1: 'AV1', vp9: 'VP9', mpeg4: 'MPEG-4', mpeg2video: 'MPEG-2', vc1: 'VC-1', eac3: 'E-AC-3', ac3: 'AC-3', truehd: 'TrueHD', dts: 'DTS', aac: 'AAC', flac: 'FLAC', opus: 'Opus', mp3: 'MP3', vorbis: 'Vorbis', alac: 'ALAC' };
+  var LAYOUTS = { 1: '1.0', 2: '2.0', 4: '4.0', 5: '5.0', 6: '5.1', 7: '6.1', 8: '7.1' };          // le nombre de canaux, écrit comme on le dit ; pas 3 : 2.1 ou 3.0, la sonde ne le dit pas
+  function codecName(c) { return CODECS[c] || String(c || '').toUpperCase(); }
+  function decimal(n, digits) { var k = Math.pow(10, digits); return String(Math.round(n * k) / k).replace('.', H.lang === 'fr' ? ',' : '.'); }
+  // La langue d'une piste (code ffprobe : fra, fre, eng, und, ou vide), dans la langue de l'interface ; '' quand elle est inconnue.
+  function langName(code) {
+    var c = String(code || '').toLowerCase();
+    if (!c || c === 'und') return '';
+    var two = H.langCode(c) || c, known = H.spoken.filter(function (l) { return l[0] === two; })[0], name = known ? known[1] : two.toUpperCase();
+    try { name = new Intl.DisplayNames([H.lang], { type: 'language' }).of(two) || name; } catch (e) { /* vieux navigateur : le nom connu, ou le code */ }
+    return name.charAt(0).toUpperCase() + name.slice(1);
+  }
+  function rateText(bits) { return bits >= 1e6 ? decimal(bits / 1e6, 1) + ' Mb/s' : bits >= 1000 ? Math.round(bits / 1000) + ' kb/s' : ''; }
+  function pictureText(v) {
+    return [[codecName(v.codec), v.depth > 8 ? H.t('{n} bits', { n: v.depth }) : ''].filter(Boolean).join(' '), v.width > 0 && v.height > 0 ? v.width + ' × ' + v.height : '',
+      v.fps > 0 ? H.t('{n} i/s', { n: decimal(v.fps, 3) }) : '', v.hdr ? 'HDR' : ''].filter(Boolean).join(' · ');
+  }
+  function soundText(a) {
+    var sound = [codecName(a.codec), LAYOUTS[a.channels] || (a.channels > 0 ? H.t('{n} canaux', { n: a.channels }) : '')].filter(Boolean).join(' ');
+    return [langName(a.lang), sound, a.commentary ? H.t('(commentaires)') : ''].filter(Boolean).join(' ');
+  }
+  function subText(s) { var name = langName(s.lang) || s.title || ''; return name && s.forced ? name + ' ' + H.t('(forcés)') : name; }
+  // Les lignes sous le nom du fichier : la taille, le format (avec la durée et le débit), puis l'image, le son et les sous-titres quand le fichier est sondé. Une musique n'a pas de débit lu : on le calcule.
+  function infoLines(r) {
+    var bits = r.bitrate || (r.kind === 'audio' && r.size > 0 && r.duration > 0 ? r.size * 8 / r.duration : 0);
+    var head = [String(r.container || r.format || '').toUpperCase(), H.dur(r.duration), rateText(bits)].filter(Boolean).join(' · ');
+    var lines = [r.size > 0 ? H.t('Taille : {value}', { value: H.upload.size(r.size) }) : '', head ? H.t('Format : {value}', { value: head }) : ''];
+    var picture = r.video ? pictureText(r.video) : '', sound = (r.audio || []).map(soundText).filter(Boolean), subs = (r.subs || []).map(subText).filter(Boolean);
+    if (picture) lines.push(H.t('Image : {value}', { value: picture }));
+    if (sound.length) lines.push(H.t('Son : {value}', { value: sound.join(' · ') }));
+    if (subs.length) lines.push(H.t('Sous-titres : {value}', { value: subs.join(' · ') }));
+    return lines.filter(Boolean);
+  }
+  // Une réponse lente ne s'ouvre pas par-dessus une autre page ou une autre fenêtre.
+  function ifStill(asked, show) {
+    var at = location.hash;
+    asked.then(function (r) { if (location.hash === at && !H.overlay.isOpen()) show(r); }).catch(fail);
+  }
+  function showInfo(title, lead) { H.confirm({ title: title, lead: lead, ok: H.t('Compris'), cls: 'fileinfo' }); }
+  // `name` remplace le nom du fichier : celui d'un épisode dont le titre est masqué le dirait (voir H.spoiler).
+  A.entryInfo = function (id, name) {
+    ifStill(H.api('/api/entry/' + id), function (r) { showInfo(H.t('Infos du fichier'), [name || r.name].concat(infoLines(r))); });
+  };
+  // Un album depuis son menu : sa fiche n'est pas encore lue.
+  A.albumInfo = function (id, title) { ifStill(H.api('/api/item/' + id), function (d) { A.filesInfo(title, d.entries); }); };
+  // `entries` : les fichiers de /api/item, qui portent `size`.
+  A.filesInfo = function (title, entries) {
+    var total = entries.reduce(function (n, e) { return n + (e.size || 0); }, 0);
+    showInfo(H.t('Infos des fichiers'), [title, [H.plural(entries.length, 'fichier'), total > 0 ? H.upload.size(total) : ''].filter(Boolean).join(' · ')]);
+  };
+  // Le choix un / plusieurs de la fiche (/api/item) `d`, partagé par le menu « … » et le bouton de la fiche d'un film : le libellé, et l'ouverture de la fenêtre. Une série dit toujours le total.
+  function manyFiles(d) { return d.type === 'show' || d.entries.length > 1; }
+  A.infoLabel = function (d) { return manyFiles(d) ? H.t('Infos des fichiers') : H.t('Infos du fichier'); };
+  A.fileInfo = function (d, title) { if (manyFiles(d)) A.filesInfo(title, d.entries); else A.entryInfo(d.entries[0].id); };
+
   // `d` : la fiche de l'élément (/api/item), qui sait si TMDB le connaît ; null pour une saga, ou quand la fiche ne vient pas.
   function showMenu(it, d) {
     var done = finished(it), tmdb = d && d.links ? d.links.filter(function (l) { return l.label === 'TMDB'; })[0] : null;
@@ -84,6 +142,7 @@
     if (it.type === 'movie' && d && d.tmdb && H.isAdmin() && H.sagas) options.push({ label: H.t('Ajouter à une saga'), value: 'saga' });      // sans identifiant TMDB, un film ne peut pas entrer dans une saga
     if (tmdb) options.push({ label: 'TMDB', detail: H.t('Ouvre la fiche dans un nouvel onglet'), value: 'tmdb' });
     if (d && d.entries && d.entries.length && A.canDownload(d.library && d.library.id)) options.push({ label: H.t('Télécharger'), detail: d.entries.length > 1 ? H.t('{n} fichiers, l’un après l’autre', { n: d.entries.length }) : '', value: 'download' });
+    if (d && d.entries && d.entries.length) options.push({ label: A.infoLabel(d), value: 'info' });
     if (it.type !== 'saga') options.push({ label: H.t('Signaler un problème'), value: 'report' });
     H.menu(it.title, options, null, function (v) {
       if (v === 'play') (it.type === 'saga' ? playSaga : play)(it, done).catch(fail);
@@ -93,6 +152,7 @@
       else if (v === 'saga') H.sagas.addTo(d, refresh);
       else if (v === 'tmdb') window.open(tmdb.url, '_blank', 'noopener');
       else if (v === 'download') A.download(A.files(d));
+      else if (v === 'info') A.fileInfo(d, it.title);
       else if (v === 'report') A.report({ item: it.id, title: it.title });
       else mark(it, !done).then(refresh).catch(fail);
     });
@@ -317,12 +377,14 @@
     var options = (A.canPlay(libId) ? [{ label: seen ? H.t('Revoir') : H.t('Lire'), value: 'play' }] : []).concat([{ label: A.seenLabel('episode', seen), value: 'seen' }]);
     if (e.kind !== 'book' && A.canVlc(libId)) options.splice(A.canPlay(libId) ? 1 : 0, 0, { label: H.t('Ouvrir dans VLC'), value: 'vlc' });      // juste après « Lire » ; pas pour un tome de livre
     if (A.canDownload(libId)) options.push({ label: H.t('Télécharger'), value: 'download' });
+    options.push({ label: H.t('Infos du fichier'), value: 'info' });
     if (item) options.push({ label: H.t('Signaler un problème'), value: 'report' });
     var hidden = e.kind === 'video' && H.spoiler(e, 'title'), title = hidden ? H.epLabel(e) : e.title || '';      // un épisode dont le titre est masqué (voir H.spoiler) est nommé par son numéro, comme sur sa ligne floutée
     H.menu(title || H.t('Épisode'), options, null, function (v) {
       if (v === 'play') H.go(H.playHref(e, seen ? 0 : undefined));
       else if (v === 'vlc') A.openInVlc(e.id);
       else if (v === 'download') A.download([{ id: e.id, title: e.title || '' }]);
+      else if (v === 'info') A.entryInfo(e.id, hidden ? title : '');
       else if (v === 'report') A.report({ item: item, entry: e.id, title: title });
       else H.api('/api/entry/' + e.id + '/seen', { done: !seen }).then(done).catch(fail);
     });
