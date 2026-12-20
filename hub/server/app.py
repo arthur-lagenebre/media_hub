@@ -296,7 +296,7 @@ def card_quality(db):
 def entry_json(row, progress=None):
     meta = meta_json(row["meta"])
     out = {"id": row["id"], "kind": row["kind"], "title": row["title"], "summary": row["summary"], "season": row["season"], "disc": row["disc"],
-           "number": row["number"], "duration": row["duration"], "format": meta.get("format", ""), "label": meta.get("label", ""), "sub": meta.get("sub", ""),
+           "number": row["number"], "duration": row["duration"], "size": row["size"], "format": meta.get("format", ""), "label": meta.get("label", ""), "sub": meta.get("sub", ""),
            "file": urls.entry_file(row["id"])}
     if row["kind"] != "audio":                 # une piste n'a pas d'image à elle : sa pochette est celle de l'album (voir `cover` des pistes)
         out["image"] = urls.entry_image(row["id"])
@@ -2578,6 +2578,20 @@ def api_item_dismiss(h, m, q):
     latest = hub.db.one("SELECT MAX(p.updated) AS t FROM progress p JOIN entries e ON e.id=p.entry_id WHERE p.profile=? AND e.item_id=?", (h.user["id"], item["id"]))
     hub.db.kv_set(dismiss_key(h.user["id"], item["id"]), latest["t"] or 0)
     h.send_json({"ok": True})
+
+
+@route("GET", r"/api/entry/(\w+)")
+def api_entry_info(h, m, q):
+    """Les caractéristiques d'un fichier, lues dans la base : jamais de ffprobe ni d'écriture, jamais de chemin (le nom du fichier seul). Sans sonde lisible, seuls les champs communs sont là."""
+    entry = entry_of(h, m.group(1))
+    name = entry["rel"].replace("\\", "/").rsplit("/", 1)[-1]
+    out = {"id": entry["id"], "item": entry["item_id"], "kind": entry["kind"], "name": name, "size": entry["size"], "duration": entry["duration"],
+           "format": meta_json(entry["meta"]).get("format") or name.rpartition(".")[2].lower()}
+    found = safe_json(entry["probe"], None)
+    if isinstance(found, dict) and "container" in found:
+        out.update({k: found[k] for k in ("container", "bitrate", "video", "audio", "subs") if k in found})
+        out.update({k: [{**t, "lang": badges.lang_code(t.get("lang")) or t.get("lang") or ""} for t in out[k] or []] for k in ("audio", "subs") if k in out})
+    return h.send_json(out)
 
 
 @route("POST", r"/api/entry/(\w+)/seen")

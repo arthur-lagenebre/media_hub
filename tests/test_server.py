@@ -28,7 +28,7 @@ fixtures.REPO  # noqa: B018  (rend `libraries` importable)
 config.use_media_library(fixtures.REPO)
 
 from hub.scan.common import is_album_cover  # noqa: E402
-from hub.media import images  # noqa: E402
+from hub.media import images, probe  # noqa: E402
 from hub.scan.music import artist_dirs, scan_music  # noqa: E402
 from hub.server import jobs  # noqa: E402
 from hub.server.app import TITLE_SORTS, Handler, make_server  # noqa: E402
@@ -3876,6 +3876,96 @@ class TestVlcToken(AccountsCase):
         status, body = api.json(f"/api/play/{entries[0]['id']}/vlc", {})
         self.assertEqual((status, body["url"], body["resume"]), (200, f"/media/{entries[0]['id']}/file", 0))
         self.assertEqual(api.get(body["url"])[0], 200)
+
+
+class TestEntryInfo(AccountsCase):
+    """`GET /api/entry/<id>` : les caractéristiques d'un fichier, lues dans la base seulement (ffprobe n'est jamais lancé), sans jamais montrer un chemin."""
+
+    FFPROBE = {"format": {"format_name": "matroska,webm", "duration": "8880.5", "bit_rate": "9000000", "size": "1000"},
+               "streams": [{"codec_type": "video", "codec_name": "hevc", "width": 3840, "height": 2160, "avg_frame_rate": "24000/1001", "pix_fmt": "yuv420p10le", "color_transfer": "smpte2084"},
+                           {"codec_type": "audio", "codec_name": "eac3", "channels": 6, "tags": {"language": "eng", "title": "Atmos"}, "disposition": {"default": 1}},
+                           {"codec_type": "audio", "codec_name": "aac", "channels": 2, "tags": {"language": "fra"}, "disposition": {"comment": 1}},
+                           {"codec_type": "subtitle", "codec_name": "subrip", "tags": {"language": "fra", "title": "Forcés"}, "disposition": {"forced": 1}}]}
+
+    def setUp(self):
+        super().setUp()
+        self.item, self.files = entry_of(self.admin, "films", "Inception")
+        self.film = self.files[0]["id"]
+
+    def probed(self):
+        self.hub.db.set_probe(self.film, probe.summarize(self.FFPROBE))
+
+    def info(self, entry, api=None):
+        return (api or self.admin).json(f"/api/entry/{entry}")
+
+    def test_a_probed_film_shows_its_container_picture_audio_and_subtitles(self):
+        self.probed()
+        status, body = self.info(self.film)
+        size = self.hub.db.one("SELECT size FROM entries WHERE id=?", (self.film,))["size"]
+        self.assertEqual(status, 200, body)
+        self.assertEqual((body["id"], body["item"], body["kind"], body["name"], body["size"], body["format"]), (self.film, self.item, "video", "Inception (2010).mkv", size, "mkv"))
+        self.assertEqual((body["container"], body["bitrate"]), ("mkv", 9000000))
+        self.assertEqual({k: body["video"][k] for k in ("codec", "width", "height", "fps", "depth", "hdr")}, {"codec": "hevc", "width": 3840, "height": 2160, "fps": 23.976, "depth": 10, "hdr": True})
+        self.assertEqual([(a["codec"], a["channels"], a["lang"], a["title"], a["default"], a["commentary"]) for a in body["audio"]],
+                         [("eac3", 6, "en", "Atmos", True, False), ("aac", 2, "fr", "", False, True)])
+        self.assertEqual([(s["codec"], s["lang"], s["title"], s["forced"]) for s in body["subs"]], [("subrip", "fr", "Forcés", True)])
+
+    def test_an_unprobed_video_gets_no_probe_fields_and_ffprobe_is_not_run(self):
+        self.hub.db.execute("UPDATE entries SET probe=NULL WHERE id=?", (self.film,))          # l'analyse en fond du démarrage l'a peut-être déjà sondée
+        with mock.patch.object(probe, "run_ffprobe", side_effect=AssertionError("ffprobe lancé")) as run:
+            status, body = self.info(self.film)
+        self.assertEqual(status, 200, body)
+        self.assertEqual(run.call_count, 0)
+        self.assertEqual(set(body), {"id", "item", "kind", "name", "size", "duration", "format"})
+        self.assertEqual(self.hub.db.one("SELECT probe FROM entries WHERE id=?", (self.film,))["probe"], None)        # rien n'est écrit
+
+    def test_an_unreadable_probe_is_left_out(self):
+        for text in ("{pas du json", "[]", "null", "42"):
+            self.hub.db.execute("UPDATE entries SET probe=? WHERE id=?", (text, self.film))
+            status, body = self.info(self.film)
+            self.assertEqual((status, set(body)), (200, {"id", "item", "kind", "name", "size", "duration", "format"}), text)
+
+    def test_an_incomplete_probe_leaves_out_what_it_lacks_and_languages_are_two_letter_codes(self):
+        self.hub.db.set_probe(self.film, {"container": "mkv", "audio": [{"codec": "aac", "lang": lang} for lang in ("cze", "gre", "und", "")]})
+        body = self.info(self.film)[1]
+        self.assertEqual([t["lang"] for t in body["audio"]], ["cs", "el", "und", ""])
+        self.assertEqual({"bitrate", "video", "subs"} & set(body), set())
+
+    def test_a_track_shows_its_format_and_duration(self):
+        _, tracks = entry_of(self.admin, "musique", "Discovery")
+        status, body = self.info(tracks[0]["id"])
+        self.assertEqual((status, body["kind"], body["name"], body["format"], body["duration"] > 0, body["size"] > 0), (200, "audio", "01 - One More Time.flac", "flac", True, True))
+        self.assertNotIn("audio", body)
+
+    def test_a_book_shows_its_format(self):
+        _, volumes = entry_of(self.admin, "livres", "Naruto")
+        status, body = self.info(volumes[0]["id"])
+        self.assertEqual((status, body["kind"], body["name"], body["format"]), (200, "book", "Tome 01.cbz", "cbz"))
+
+    def test_nothing_in_the_answer_is_a_path(self):
+        self.probed()
+        rel = self.hub.db.one("SELECT rel FROM entries WHERE id=?", (self.film,))["rel"]
+        text = json.dumps(self.info(self.film)[1], ensure_ascii=False)
+        for piece in (self.tmp, str(Path(self.tmp).as_posix()), "/Films", "Films/", "\\", rel):
+            self.assertNotIn(piece, text)
+        self.assertNotIn("/", self.info(self.film)[1]["name"])
+
+    def test_an_unknown_file_is_a_404_in_french(self):
+        self.assertEqual(self.info("inconnu"), (404, {"error": "fichier inconnu"}))
+
+    def test_a_library_the_account_cannot_see_is_a_403_and_others_still_see_it(self):
+        alice, bob = self.new_user("alice"), self.new_user("bob")
+        self.assertEqual(self.admin.json(f"/api/user/{alice.account['id']}/rights", {"rights": {"films": {"view": False}}})[0], 200)
+        self.assertEqual(self.info(self.film, alice)[0], 403)
+        self.assertEqual(self.info(self.film, bob)[0], 200)
+
+    def test_without_signing_in_the_route_is_refused(self):
+        self.assertEqual(self.anon.json(f"/api/entry/{self.film}")[0], 401)
+
+    def test_the_files_of_an_item_tell_their_size_in_bytes(self):
+        sizes = {e["id"]: e["size"] for e in self.admin.json(f"/api/item/{self.item}")[1]["entries"]}
+        self.assertEqual(sizes, {r["id"]: r["size"] for r in self.hub.db.query("SELECT id, size FROM entries WHERE item_id=?", (self.item,))})
+        self.assertTrue(all(isinstance(size, int) and size > 0 for size in sizes.values()), sizes)
 
 
 if __name__ == "__main__":

@@ -267,6 +267,7 @@ Un film, un épisode, une piste, un tome.
 | `season`, `disc` | entier ou `null` | |
 | `number` | nombre ou `null` | numéro d'épisode, de piste, de tome (peut être décimal) |
 | `duration` | nombre | secondes. **Ambigu** pour un livre : le code ne la définit pas pour ce genre. |
+| `size` | entier | octets, tels que le dernier scan les a lus (`0` si le fichier n'a pas pu être mesuré) ; de quoi totaliser le poids d'une série ou d'un album |
 | `format`, `label`, `sub` | chaînes | `format` : `cbz` / `epub` pour un livre. **Ambigu** : le sens exact de `label` et `sub` dépend de la bibliothèque (ce sont des libellés d'affichage tirés de l'étiquetage) ; ne pas s'y fier pour décider. |
 | `file` | chaîne | URL du fichier (`/media/<id>/file`) |
 | `image` | chaîne, optionnel | URL de l'image propre au fichier (vignette d'épisode, couverture de tome) ; absent pour une piste audio. **Peut répondre 404** : retomber sur `cover` de l'élément. |
@@ -281,6 +282,29 @@ Un film, un épisode, une piste, un tome.
 | `subs` | liste de chaînes, optionnel | vidéo sondée : les langues des sous-titres, même forme, sans les pistes forcées ; celles du fichier d'abord, puis celles des fichiers posés à côté de la vidéo (`Film.en.srt`). |
 
 `quality`, `hdr`, `audio` et `subs` viennent ensemble ou pas du tout : ils sont **absents tant que le fichier n'a pas été sondé** par ffprobe (à sa première lecture, ou par la tâche « Analyse des vidéos » qui suit chaque mise à jour et part aussi au démarrage s'il reste à sonder ; jamais sans ffprobe), et pour un fichier sans image. Un client les affiche en badges quand ils sont là et n'affiche rien sinon.
+
+#### `GET /api/entry/<id>` — les infos d'un fichier
+
+Les caractéristiques d'un fichier, en lecture seule, **lues dans la base** : la route ne lance jamais ffprobe et n'écrit rien. Droit « voir » sur la bibliothèque (404 `fichier inconnu`, 403 sinon). Jamais de chemin : seulement le nom du fichier.
+
+| Champ | Type | Sens |
+| --- | --- | --- |
+| `id`, `item`, `kind` | chaînes | le fichier, l'élément auquel il appartient, `video`, `audio` ou `book` |
+| `name` | chaîne | le nom du fichier seul (`Inception (2010).mkv`), jamais un dossier |
+| `size`, `duration` | nombres | octets (`0` si inconnu) ; secondes (`0` pour un livre) |
+| `format` | chaîne | `flac`, `cbz`, `epub`… ; pour une vidéo, l'extension du fichier (`mkv`) |
+| `container`, `bitrate`, `video`, `audio`, `subs` | optionnels | **absents tant que le fichier n'est pas sondé** (ou si la sonde est illisible). `container` : `mkv`, `mp4`… ; `bitrate` : bits/s du fichier (`0` si inconnu) ; `video` : `{"codec", "profile", "width", "height", "fps", "depth", "pix_fmt", "hdr", "bitrate"}` ou `null` sans image ; `audio` : `[{"index", "codec", "channels", "lang", "title", "default", "commentary"}]` ; `subs` : `[{"index", "codec", "lang", "title", "forced", "default", "text"}]`. `lang` : le code ISO 639-1 (`fr`) quand il existe, sinon celui du fichier (`und`, vide…). **`audio` et `subs` sont ici des listes d'objets**, pas les listes de langues des `entries` de `GET /api/item/<id>`. Les sous-titres posés à côté de la vidéo (`Film.fr.srt`) n'y sont pas. |
+
+```
+GET /api/entry/3f9a…    (film sondé)
+200 {"id": "3f9a…", "item": "b71c…", "kind": "video", "name": "Inception (2010).mkv", "size": 8123456789, "duration": 8880.5, "format": "mkv",
+     "container": "mkv", "bitrate": 9000000,
+     "video": {"codec": "hevc", "profile": "", "width": 3840, "height": 2160, "fps": 23.976, "depth": 10, "pix_fmt": "yuv420p10le", "hdr": true, "bitrate": 0},
+     "audio": [{"index": 0, "codec": "eac3", "channels": 6, "lang": "en", "title": "Atmos", "default": true, "commentary": false}],
+     "subs": [{"index": 0, "codec": "subrip", "lang": "fr", "title": "Forcés", "forced": true, "default": false, "text": true}]}
+GET /api/entry/3f9a…    (vidéo pas encore sondée)
+200 {"id": "3f9a…", "item": "b71c…", "kind": "video", "name": "Inception (2010).mkv", "size": 8123456789, "duration": 8880.5, "format": "mkv"}
+```
 
 ### Piste (artiste, playlist)
 
