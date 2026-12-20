@@ -1541,7 +1541,7 @@ class TestMigration(unittest.TestCase):
         conn.close()
         db = Database(path)
         self.assertEqual(db.kv_get("schema"), database.SCHEMA_VERSION)
-        self.assertEqual(database.SCHEMA_VERSION, 12)
+        self.assertEqual(database.SCHEMA_VERSION, 13)
         self.assertEqual([tuple(r) for r in db.query("SELECT name, can_request FROM users ORDER BY name")], [("alice", 1), ("boss", 1)])
         self.assertEqual([tuple(r) for r in db.query("SELECT profile, entry_id, position FROM progress")], [(alice["id"], "e1", 12.5)])
         self.assertEqual([tuple(r) for r in db.query("SELECT p.name, t.entry_id FROM playlists p JOIN playlist_tracks t ON t.playlist_id = p.id")], [("Été", "t1")])
@@ -1601,10 +1601,10 @@ class TestRequestsTableMigration(unittest.TestCase):
     def test_a_version_11_base_keeps_every_request_requester_message_status_and_ack(self):
         self.v11_base()
         db = Database(self.path)
-        self.assertEqual(db.kv_get("schema"), 12)
+        self.assertEqual(db.kv_get("schema"), 13)
         self.assertEqual(self.dump(db), (self.REQUESTS, self.USERS))
         again = Database(self.path)
-        self.assertEqual((again.kv_get("schema"), self.dump(again)), (12, (self.REQUESTS, self.USERS)))          # rouverte : rien n'est rejoué
+        self.assertEqual((again.kv_get("schema"), self.dump(again)), (13, (self.REQUESTS, self.USERS)))          # rouverte : rien n'est rejoué
 
     def test_the_new_table_has_the_new_shape_and_no_leftover(self):
         self.v11_base()

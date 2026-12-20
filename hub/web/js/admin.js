@@ -527,7 +527,7 @@
       (users || []).forEach(function (u) {
         var mine = H.session.user && u.id === H.session.user.id;
         panel.appendChild(h('div', { class: 'line', 'data-user': u.id }, h('div', { class: 'what' }, h('b', null, u.name + (mine ? ' ' + H.t('(toi)') : '')),
-          h('span', null, (H.roles[u.role] || u.role) + ' · ' + H.t('créé le {date}', { date: H.date(u.created) })), u.role === 'admin' ? h('span', { 'data-upload': u.id }, H.t('Peut envoyer des fichiers : toujours') + ' · ' + H.t('Peut demander : toujours') + ' · ' + H.t('Télécharger à distance : toujours')) : h('span', { 'data-rights': u.id }, rightsSummary(u))),
+          h('span', null, (H.roles[u.role] || u.role) + ' · ' + H.t('créé le {date}', { date: H.date(u.created) })), u.role === 'admin' ? h('span', { 'data-upload': u.id }, H.t('Peut envoyer des fichiers : toujours') + ' · ' + H.t('Peut demander : toujours') + ' · ' + H.t('Télécharger à distance : toujours') + (H.session.discord ? ' · ' + H.t('Discord : toujours') : '')) : h('span', { 'data-rights': u.id }, rightsSummary(u))),
           u.role === 'admin' ? null : H.button(H.t('Droits'), 'edit', { 'data-key': 'rights-' + u.id, 'aria-label': H.t('Droits de {name} : consulter, lecture, télécharger, envoyer, demander, télécharger à distance', { name: u.name }), onclick: function () { rightsOf(u); } }),
           H.button(H.t('Renommer'), 'edit', { 'data-key': 'ren-' + u.id, 'aria-label': H.t('Renommer le compte de {name}', { name: u.name }), onclick: function () { renameOf(u, mine); } }),
           H.button(H.t('Mot de passe'), 'edit', { 'data-key': 'pw-' + u.id, 'aria-label': H.t('Changer le mot de passe de {name}', { name: u.name }), onclick: function () { passwordOf(u, mine); } }),
@@ -563,18 +563,20 @@
       parts.push(H.t('Envoyer des fichiers : {upload}', { upload: u.can_upload ? H.t('oui') : H.t('non') }));
       parts.push(H.t('Peut demander : {request}', { request: u.can_request ? H.t('oui') : H.t('non') }));
       parts.push(H.t('Télécharger à distance : {remote}', { remote: u.remote_download !== false ? H.t('oui') : H.t('non') }));
+      if (H.session.discord) parts.push(H.t('Discord : {discord}', { discord: u.can_discord !== false ? H.t('oui') : H.t('non') }));          // sans bot configuré, ce droit ne dit rien à personne
       return parts.join(' · ');
     }
-    // Pour chaque bibliothèque : consulter, lecture, télécharger. Retirer « consulter » retire aussi les deux autres. Au-dessous, trois droits Oui / Non qui ne tiennent pas à une bibliothèque : envoyer des fichiers, demander des films,
-    // télécharger à distance (hors du réseau local : l'adresse ts.net, par Tailscale ou Funnel). Les droits valent tout de suite, sans que la personne se reconnecte.
+    // Pour chaque bibliothèque : consulter, lecture, télécharger. Retirer « consulter » retire aussi les deux autres. Au-dessous, les droits Oui / Non qui ne tiennent pas à une bibliothèque : envoyer des fichiers, demander des films,
+    // télécharger à distance (hors du réseau local : l'adresse ts.net, par Tailscale ou Funnel), et piloter le bot Discord s'il est configuré. Les droits valent tout de suite, sans que la personne se reconnecte.
     function rightsOf(u) {
-      var FLAGS = [['upload', H.t('Envoyer des fichiers'), 'data-upload-right'], ['request', H.t('Peut demander'), 'data-request-right'], ['remote', H.t('Télécharger à distance'), 'data-remote-right']];
-      var draft = {}, rows = h('div', { class: 'rights' }), flags = { upload: !!u.can_upload, request: u.can_request !== false, remote: u.remote_download !== false }, chips = {};
+      var FLAGS = [['upload', H.t('Envoyer des fichiers'), 'data-upload-right'], ['request', H.t('Peut demander'), 'data-request-right'], ['remote', H.t('Télécharger à distance'), 'data-remote-right']]
+        .concat(H.session.discord ? [['discord', H.t('Discord'), 'data-discord-right']] : []);
+      var draft = {}, rows = h('div', { class: 'rights' }), flags = { upload: !!u.can_upload, request: u.can_request !== false, remote: u.remote_download !== false, discord: u.can_discord !== false }, chips = {};
       (state.libraries || []).forEach(function (l) {
         var r = (u.rights || {})[l.id] || { view: true, play: true, download: true };
         draft[l.id] = { view: !!r.view, play: !!(r.view && r.play), download: !!(r.view && r.download) };
       });
-      var saved = { rights: JSON.stringify(draft), flags: { upload: flags.upload, request: flags.request, remote: flags.remote }, touched: false };      // ce que le serveur a déjà : un second essai n'envoie que le reste
+      var saved = { rights: JSON.stringify(draft), flags: { upload: flags.upload, request: flags.request, remote: flags.remote, discord: flags.discord }, touched: false };      // ce que le serveur a déjà : un second essai n'envoie que le reste
       function toggle(l, which) {
         var button = h('button', { class: 'chip f', type: 'button', 'data-key': 'r-' + which + '-' + l.id, onclick: function () {
           var d = draft[l.id];
@@ -640,21 +642,22 @@
       }
       return Promise.all([
         run('rights', now !== saved.rights, base + '/rights', { rights: draft }, function () { saved.rights = now; }),
-        flag('upload', 'upload', 'upload'), flag('request', 'request', 'request'), flag('remote', 'remote_download', 'remote_download')
+        flag('upload', 'upload', 'upload'), flag('request', 'request', 'request'), flag('remote', 'remote_download', 'remote_download'), flag('discord', 'discord', 'discord')
       ]).then(function () {
         var bad = saveFailure(failed, applied);
         if (bad) throw new Error(bad);
       });
     }
-    // Dit ce qui a échoué, et seulement ce qui est enregistré s'il l'est : l'un n'est jamais présenté comme raté parce qu'un autre l'est. « Peut demander » et « Télécharger à distance » s'ajoutent à la phrase des deux premiers.
+    // Dit ce qui a échoué, et seulement ce qui est enregistré s'il l'est : l'un n'est jamais présenté comme raté parce qu'un autre l'est. « Peut demander », « Télécharger à distance » et « Discord » s'ajoutent à la phrase des deux premiers.
     function saveFailure(failed, applied) {
       var said = libraryFailure(failed, applied), more = [];
       [['request', function (e) { return H.t('« Peut demander » n’a pas été enregistré : {error}', { error: e }); }, function () { return H.t('« Peut demander » est enregistré.'); }],
-        ['remote', function (e) { return H.t('« Télécharger à distance » n’a pas été enregistré : {error}', { error: e }); }, function () { return H.t('« Télécharger à distance » est enregistré.'); }]].forEach(function (x) {
+        ['remote', function (e) { return H.t('« Télécharger à distance » n’a pas été enregistré : {error}', { error: e }); }, function () { return H.t('« Télécharger à distance » est enregistré.'); }],
+        ['discord', function (e) { return H.t('« Discord » n’a pas été enregistré : {error}', { error: e }); }, function () { return H.t('« Discord » est enregistré.'); }]].forEach(function (x) {
         if (failed[x[0]]) more.push(x[1](failed[x[0]]));
         else if (said && applied[x[0]]) more.push(x[2]());
       });
-      if (more.length && !said && ['rights', 'upload', 'request', 'remote'].some(function (part) { return applied[part]; })) more.push(H.t('Le reste est enregistré.'));
+      if (more.length && !said && ['rights', 'upload', 'request', 'remote', 'discord'].some(function (part) { return applied[part]; })) more.push(H.t('Le reste est enregistré.'));
       return [said].concat(more).filter(Boolean).join(' ');
     }
     function libraryFailure(failed, applied) {

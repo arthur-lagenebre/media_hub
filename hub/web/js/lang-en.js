@@ -930,6 +930,10 @@
     '« Télécharger à distance » est enregistré.': '“Download away from home” is saved.',
     '« Peut demander » n’a pas été enregistré : {error}': '“Can request” was not saved: {error}',
     '« Peut demander » est enregistré.': '“Can request” is saved.',
+    'Discord : toujours': 'Discord: always',
+    'Discord : {discord}': 'Discord: {discord}',
+    '« Discord » n’a pas été enregistré : {error}': '“Discord” was not saved: {error}',
+    '« Discord » est enregistré.': '“Discord” is saved.',
     'Le reste est enregistré.': 'The rest is saved.',
 
     // --- Suggestions : « Mes suggestions » (Paramètres > Mon compte) et l'onglet « Suggestions » de l'administrateur ---
@@ -1329,6 +1333,9 @@
     '« request » vaut vrai ou faux': '“request” is true or false',
     'un administrateur peut toujours télécharger': 'an administrator can always download',
     '« remote_download » vaut vrai ou faux': '“remote_download” is true or false',
+    'un administrateur peut toujours utiliser le bot Discord': 'an administrator can always use the Discord bot',
+    '« discord » vaut vrai ou faux': '“discord” is true or false',
+    "tu n'as pas le droit d'utiliser le bot Discord": 'you are not allowed to use the Discord bot',
     // --- La recherche des titres à demander (hub/request_search.py, GET /api/requests/search) ---
     'texte à chercher : de {min} à {max} caractères': 'text to search for: {min} to {max} characters',
     "la recherche n'est pas configurée sur ce serveur": 'searching isn’t set up on this server',

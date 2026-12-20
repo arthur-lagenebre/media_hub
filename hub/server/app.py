@@ -153,7 +153,7 @@ class Hub:
 
     def open_user(self):
         """Qui est « connecté » quand le serveur est ouvert : le profil `default`, administrateur (c'est lui que le premier compte reprendra)."""
-        return {"id": accounts.FIRST_ID, "name": self.cfg.admin, "role": "admin", "can_upload": False, "can_request": True, "remote_download": True}        # sans compte, personne n'envoie : un envoi anonyme serait une porte ouverte sur le disque
+        return {"id": accounts.FIRST_ID, "name": self.cfg.admin, "role": "admin", "can_upload": False, "can_request": True, "remote_download": True, "can_discord": True}        # sans compte, personne n'envoie : un envoi anonyme serait une porte ouverte sur le disque
 
     def media_token(self, row):
         """Le jeton de média du compte `row`, celui qui voyage dans les URLs (`?token=`) : il ne vaut que sur /media, /img, /book et /api/subs (sous-titres, lecture seule), nulle part ailleurs sur /api/ ;
@@ -976,13 +976,13 @@ def api_user_rights(h, m, q):
     h.send_json(user_listing(h.hub, accounts.by_id(h.hub.db, m.group(1))))
 
 
-ACCOUNT_FLAGS = {"upload": accounts.set_can_upload, "request": accounts.set_can_request, "remote_download": accounts.set_remote_download}       # clé de la route et du corps -> ce qui change le droit
+ACCOUNT_FLAGS = {"upload": accounts.set_can_upload, "request": accounts.set_can_request, "remote_download": accounts.set_remote_download, "discord": accounts.set_can_discord}       # clé de la route et du corps -> ce qui change le droit
 
 
-@route("POST", r"/api/user/(\w+)/(upload|request|remote_download)")
+@route("POST", r"/api/user/(\w+)/(upload|request|remote_download|discord)")
 def api_user_flag(h, m, q):
-    """L'administrateur donne ou retire un droit global d'un compte : `/upload` `{"upload": bool}` (envoyer dans la boîte de réception), `/request` `{"request": bool}` (demander des films et des séries)
-    ou `/remote_download` `{"remote_download": bool}` (télécharger quand la connexion n'est pas locale : appareil Tailscale ou Funnel).
+    """L'administrateur donne ou retire un droit global d'un compte : `/upload` `{"upload": bool}` (envoyer dans la boîte de réception), `/request` `{"request": bool}` (demander des films et des séries),
+    `/remote_download` `{"remote_download": bool}` (télécharger quand la connexion n'est pas locale : appareil Tailscale ou Funnel) ou `/discord` `{"discord": bool}` (piloter le bot Discord).
     Pas pour un administrateur (400 : il a toujours ces droits). Rend le compte. Valable à la requête suivante ; ce qui a déjà été envoyé ou demandé reste."""
     require_admin(h)
     need_accounts(h)
@@ -1126,7 +1126,7 @@ def api_state(h, m, q):
         count = hub.db.one("SELECT COUNT(*) AS n FROM items WHERE lib=?", (lib.id,))["n"]
         libs.append({**labels.describe(hub.db, lib), "count": count, "scanned": hub.db.kv_get(f"scanned:{lib.id}"), "exists": lib.path.is_dir(), "play": h.can(lib.id, "play"), "download": h.can(lib.id, "download")})
     headers, renewed = refreshed_session(h)
-    h.send_json({"version": __version__, "libraries": libs, "ffmpeg": bool(hub.cfg.ffmpeg), "ffprobe": bool(hub.cfg.ffprobe), "tmdb": bool(hub.cfg.tmdb_key), "discord": discord.enabled(hub.cfg),
+    h.send_json({"version": __version__, "libraries": libs, "ffmpeg": bool(hub.cfg.ffmpeg), "ffprobe": bool(hub.cfg.ffprobe), "tmdb": bool(hub.cfg.tmdb_key), "discord": discord.enabled(hub.cfg) and h.user["can_discord"],
                  "auth": hub.auth(), "user": h.user, "settings": prefs.load(hub.db, h.user["id"]), "api": API_VERSION, "busy": hub.jobs.busy(), "streams": hub.active, "max_streams": hub.cfg.max_streams,
                  "can_request": h.user["can_request"], "request_search": bool(h.user["can_request"] and hub.finder.configured()), **requests_state(h), **suggestions_state(h), **renewed}, 200, headers)
 
@@ -2468,9 +2468,16 @@ def bot_call(func, *args):
         raise HttpError(e.status, e.message) from None
 
 
+def need_discord(h):
+    """403 sans le droit « Discord » du compte ; le corps, dont aucune de ces routes ne se sert, est jeté."""
+    h.discard_body()
+    if not h.user["can_discord"]:
+        raise HttpError(403, "tu n'as pas le droit d'utiliser le bot Discord")
+
+
 def discord_listener(h):
     """Pour piloter le bot, lire une bibliothèque de musique au moins : sa file mêle tout ce que les comptes y ont mis."""
-    h.discard_body()
+    need_discord(h)
     if not any(h.can(lib.id, "play") for lib in h.hub.cfg.libraries if lib.kind == "music"):
         raise HttpError(403, "lecture non autorisée")
 
@@ -2488,7 +2495,7 @@ def discord_path(h, what, ident):
 
 @route("POST", r"/api/discord/play/(entry|item)/(\w+)")
 def api_discord_play(h, m, q):
-    h.discard_body()
+    need_discord(h)
     path = discord_path(h, m.group(1), m.group(2))
     h.send_json(bot_call(discord.play, h.hub.cfg, path))
 

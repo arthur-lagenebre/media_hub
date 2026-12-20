@@ -191,9 +191,15 @@ def can_download_remotely(row):
     return row["role"] == "admin" or bool(row["remote_download"])
 
 
+def can_discord(row):
+    """Le compte peut-il piloter le bot Discord (voir discord.py) ? Un administrateur toujours, un autre compte tant que l'administrateur ne lui a pas retiré ce droit (donné par défaut)."""
+    return row["role"] == "admin" or bool(row["can_discord"])
+
+
 def public(row):
     """Ce que l'API dit d'un compte (jamais le haché ni la version du jeton)."""
-    return {"id": row["id"], "name": row["name"], "role": row["role"], "can_upload": can_upload(row), "can_request": can_request(row), "remote_download": can_download_remotely(row)}
+    return {"id": row["id"], "name": row["name"], "role": row["role"], "can_upload": can_upload(row), "can_request": can_request(row), "remote_download": can_download_remotely(row),
+            "can_discord": can_discord(row)}
 
 
 def listing(row):
@@ -355,11 +361,12 @@ def _store_right(conn, uid, lib, view, play, download):
 
 FLAGS = {"can_upload": ("« upload » vaut vrai ou faux", "un administrateur peut toujours envoyer"),     # colonne de `users` -> (refus d'une valeur qui n'est pas un booléen, refus pour un administrateur)
          "can_request": ("« request » vaut vrai ou faux", "un administrateur peut toujours demander"),
-         "remote_download": ("« remote_download » vaut vrai ou faux", "un administrateur peut toujours télécharger")}   # en toutes lettres : test_i18n cherche chaque message traduit tel quel dans le code
+         "remote_download": ("« remote_download » vaut vrai ou faux", "un administrateur peut toujours télécharger"),
+         "can_discord": ("« discord » vaut vrai ou faux", "un administrateur peut toujours utiliser le bot Discord")}   # en toutes lettres : test_i18n cherche chaque message traduit tel quel dans le code
 
 
 def set_flag(db, uid, allowed, column):
-    """Donne ou retire à un compte un droit global de FLAGS : `can_upload` (envoyer dans la boîte de réception) `can_request` (demander des films et des séries) ou `remote_download` (télécharger hors du réseau local). `allowed` : un booléen, rien d'autre.
+    """Donne ou retire à un compte un droit global de FLAGS : `can_upload` (envoyer dans la boîte de réception) `can_request` (demander des films et des séries), `remote_download` (télécharger hors du réseau local) ou `can_discord` (piloter le bot Discord). `allowed` : un booléen, rien d'autre.
     Refuse 400 un administrateur (il a toujours ces droits), 404 un compte inconnu. Renvoie le compte à jour ; la session ne change pas, et les envois ou demandes déjà faits restent."""
     not_bool, refused = FLAGS[column]
     if not isinstance(allowed, bool):
@@ -376,6 +383,7 @@ def set_flag(db, uid, allowed, column):
 set_can_upload = partial(set_flag, column="can_upload")        # set_can_upload(db, uid, allowed)
 set_can_request = partial(set_flag, column="can_request")      # set_can_request(db, uid, allowed)
 set_remote_download = partial(set_flag, column="remote_download")      # set_remote_download(db, uid, allowed)
+set_can_discord = partial(set_flag, column="can_discord")      # set_can_discord(db, uid, allowed)
 
 
 # ---------------------------------------------------------------------------

@@ -11522,6 +11522,60 @@ class TestOpenInVlcWithAccounts(RequestsUiCase):
         page.locator(".menu .opt", has_text="Ouvrir dans VLC").wait_for()
 
 
+class TestDiscordRightInTheUi(RequestsUiCase):
+    """Le droit « Discord » : sa ligne dans la fenêtre des droits (seulement si le bot est configuré), et les boutons qui disparaissent pour le compte qui ne l'a plus. Aucun bot n'est appelé."""
+
+    def setUp(self):
+        super().setUp()
+        from hub import accounts
+        accounts.set_can_discord(self.hub.db, self.bob["id"], True)
+        self.configure("http://127.0.0.1:9")
+        self.addCleanup(self.configure, "")
+
+    def configure(self, url):
+        self.hub.cfg.discord_url, self.hub.cfg.discord_token = url, "jeton"
+
+    def rights_box(self, page):
+        page.goto(self.base + "/#/admin?tab=comptes")
+        page.locator(f'[data-key="rights-{self.bob["id"]}"]').click()
+        box = page.locator(".menu.rightsbox")
+        box.wait_for()
+        return box
+
+    def discord_button(self, page):
+        page.goto(self.base + "/#/l/musique")
+        page.locator(".view:not([hidden]) .tools .btn", has_text="Playlists").wait_for()
+        return page.locator(".view:not([hidden]) .tools .btn", has_text="Discord")
+
+    def test_the_right_taken_back_in_the_box_hides_the_buttons_of_the_account(self):
+        self.assertEqual(self.discord_button(self.session("bob")).count(), 1)
+        page = self.session("admin")
+        box = self.rights_box(page)
+        row = box.locator(".rrow[data-discord-right]")
+        self.assertEqual(row.locator("b").inner_text(), "Discord")
+        self.assertEqual(row.locator('[data-key="r-discord-yes"]').get_attribute("aria-pressed"), "true")
+        row.locator('[data-key="r-discord-no"]').click()
+        box.locator(".btn", has_text="Enregistrer").click()
+        page.locator(f'[data-user="{self.bob["id"]}"] [data-rights]', has_text="Discord : non").wait_for()
+        self.assertEqual(self.rights_box(page).locator('[data-key="r-discord-no"]').get_attribute("aria-pressed"), "true")
+        self.assertEqual(self.discord_button(self.session("bob")).count(), 0)
+
+    def test_a_failed_save_of_the_right_is_said(self):
+        page = self.session("admin")
+        page.route(re.compile("/api/user/.*/discord$"), lambda route: route.fulfill(status=500, content_type="application/json", body=json.dumps({"error": "base verrouillée"})))
+        box = self.rights_box(page)
+        box.locator('[data-key="r-discord-no"]').click()
+        box.locator(".btn", has_text="Enregistrer").click()
+        expect(box.locator(".formerr")).to_contain_text("« Discord » n’a pas été enregistré : base verrouillée")
+
+    def test_without_a_bot_the_box_does_not_mention_it(self):
+        self.configure("")
+        page = self.session("admin")
+        box = self.rights_box(page)
+        self.assertEqual(box.locator(".rrow[data-discord-right]").count(), 0)
+        self.assertNotIn("Discord", page.locator(f'[data-user="{self.bob["id"]}"]').inner_text())
+
+
 class TestRemoteDownloadInTheUi(RequestsUiCase):
     """« Télécharger à distance » : la case de la fenêtre des droits d'un compte, et ce que l'interface fait quand la connexion ne vient pas du réseau local.
     Le serveur est réel : une page qui envoie `X-Forwarded-For` y passe pour une connexion venue d'Internet (voir tests/test_remote.py). `bob` retrouve le droit au début de chaque test."""
