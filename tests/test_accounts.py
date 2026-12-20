@@ -198,6 +198,11 @@ class TestRemoteDownloadRight(unittest.TestCase):
     def test_the_administrator_always_may_whatever_the_column_says(self):
         self.assertTrue(accounts.can_download_remotely({**self.boss, "remote_download": 0}))
 
+    def test_the_discord_right_is_given_until_taken_back_and_never_taken_from_the_administrator(self):
+        self.assertTrue(accounts.can_discord(self.alice))
+        self.assertFalse(accounts.can_discord(accounts.set_can_discord(self.db, self.alice["id"], False)))
+        self.assertTrue(accounts.can_discord({**self.boss, "can_discord": 0}))
+
 
 class TestRename(unittest.TestCase):
     """Un compte change de nom : l'identifiant reste, donc tout ce qui lui est attaché aussi."""
